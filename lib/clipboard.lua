@@ -35,13 +35,15 @@ end
 ---dispatches wl-copy via Hypr.exec so the compositor thread is never blocked.
 ---@param flag string  wl-copy flags ("", "--primary " or "--type text/plain ")
 ---@param text string
-local function write_selection(flag, text)
+---@param unless? string  shell condition that skips the write when it holds
+local function write_selection(flag, text, unless)
   local path = Utils.tmp_path("clip")
   local f = io.open(path, "w")
   if not f then return end
   f:write(text)
   f:close()
-  Hypr.exec("wl-copy " .. flag .. "<'" .. path .. "'; rm -f '" .. path .. "'")
+  local guard = unless and (unless .. " || ") or ""
+  Hypr.exec(guard .. "wl-copy " .. flag .. "<'" .. path .. "'; rm -f '" .. path .. "'")
 end
 
 ---Read the clipboard after delay_ms.
@@ -56,7 +58,8 @@ function Clipboard.read_primary_async(delay_ms, cb) read_selection("--primary ",
 
 ---Write text to the clipboard.
 ---@param text string
-function Clipboard.write(text) write_selection((#text == 1) and "--type text/plain " or "", text) end
+---@param unless? string  shell condition that skips the write when it holds
+function Clipboard.write(text, unless) write_selection((#text == 1) and "--type text/plain " or "", text, unless) end
 
 ---Write text to the Wayland primary selection.
 ---@param text string
@@ -66,7 +69,7 @@ function Clipboard.write_primary(text) write_selection("--primary ", text) end
 local save_generation = 0
 
 ---Save the current clipboard so it can be restored when vim mode exits.
----Called once when entering NORMAL from the reset (non-vim) state.
+---Called when NORMAL is entered from the reset (non-vim) state, or later with nothing saved, as after NAVIGATE.
 function Clipboard.save_pre_vim()
   save_generation = save_generation + 1
   local generation = save_generation
@@ -80,6 +83,14 @@ function Clipboard.save_pre_vim()
   end)
 end
 
+---Whether a clipboard is saved for vim exit.
+---@return boolean
+function Clipboard.has_pre_vim()
+  local f = io.open(Clipboard.pre_vim_path(), "r")
+  if f then f:close() end
+  return f ~= nil
+end
+
 ---Forget the saved clipboard, so that vim exit leaves the current one alone.
 function Clipboard.drop_pre_vim()
   save_generation = save_generation + 1
@@ -87,13 +98,14 @@ function Clipboard.drop_pre_vim()
 end
 
 ---Restore the clipboard saved by save_pre_vim(). Called on vim exit.
+---Files on the clipboard stay: the saved copy is text, and pasting it in a file explorer does nothing.
 function Clipboard.restore_pre_vim()
   local f = io.open(Clipboard.pre_vim_path(), "r")
   if not f then return Clipboard.drop_pre_vim() end
   local content = f:read("*a") or ""
   f:close()
   Clipboard.drop_pre_vim()
-  if content ~= "" then Clipboard.write(content) end
+  if content ~= "" then Clipboard.write(content, "wl-paste --list-types 2>/dev/null | grep -qx text/uri-list") end
 end
 
 return Clipboard
