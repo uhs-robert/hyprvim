@@ -9,10 +9,12 @@ local Window = {}
 ---@type table<string, true>
 local TERM_CLASSES = {
   kitty = true,
-  alacritty = true,
+  Alacritty = true,
   foot = true,
+  footclient = true,
   wezterm = true,
-  ghostty = true,
+  ["com.mitchellh.ghostty"] = true,
+  XTerm = true,
   ["org.wezfurlong.wezterm"] = true,
 }
 
