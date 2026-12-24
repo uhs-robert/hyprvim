@@ -18,13 +18,17 @@ local XCC = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.con
 
 --- @class HyprVimKeys
 --- @field leader?   "SUPER"|"ALT"|"CTRL"|"SHIFT"|"META"|"HYPER"  Hyprland modifier key used as the vim leader
---- @field activate? string  Key name pressed together with leader to enter NORMAL mode (e.g. "V")
+--- @field activate? string  Key name pressed together with leader to enter NORMAL mode, or NAVIGATE in apps set to it (e.g. "V")
+--- @field navigate? string|false  Key pressed together with leader to enter NAVIGATE mode in any app (e.g. "SHIFT + V"); false = no bind
 --- @field exit?     string  Key name pressed together with leader to exit ANY mode (e.g. "ESCAPE")
 
 --- @class HyprVimTermFlags
 --- @field class string  Flag used to set the window class (e.g. "--class" or "--app-id")
 --- @field exec  string  Flag used to run a command (e.g. "-e" or "--")
 --- @field pre?  string  Extra word inserted before class flag (e.g. "start" for wezterm)
+
+--- @alias HyprVimAppUse "off"|"manual"  "off": HyprVim never takes keys in the app; "manual": the shortcut enters a mode
+--- @alias HyprVimAppEntry HyprVimAppUse|{ use?: HyprVimAppUse, mode?: "normal"|"navigate" }
 
 --- @class HyprVimApplications
 --- @field terminal?     "kitty"|"ghostty"|"alacritty"|"wezterm"|"foot"|"footclient"|"xterm"|string  Terminal used for prompts, the help viewer, and open-editor feature; built-in flag mappings exist for the listed values, add an entry to `term_flags` for others
@@ -75,6 +79,7 @@ local XCC = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.con
 --- @class HyprVimConfig
 --- @field keys? HyprVimKeys
 --- @field applications? HyprVimApplications
+--- @field apps? table<string, HyprVimAppEntry>  Per-app setting by exact window class; an app without an entry is `{ use = "manual", mode = "normal" }`
 --- @field notifications? HyprVimNotifications
 --- @field updates? HyprVimUpdates
 --- @field enable_debug? boolean  true: write verbose diagnostic logs to the systemd journal (`journalctl -t hyprvim`)
@@ -112,6 +117,7 @@ Config.defaults = {
   keys = {
     leader   = "SUPER",
     activate = "V",
+    navigate = "SHIFT + V",
     exit     = "ESCAPE",
   },
   applications = {
@@ -119,6 +125,17 @@ Config.defaults = {
     term_flags   = nil,
     lock         = "hyprlock",
     editor       = "nvim",
+  },
+  -- Two entries for one app are its Wayland app id and its X11 class.
+  apps = {
+    ["thunar"]             = { use = "manual", mode = "navigate" },
+    ["Thunar"]             = { use = "manual", mode = "navigate" },
+    ["org.gnome.Nautilus"] = { use = "manual", mode = "navigate" },
+    ["nemo"]               = { use = "manual", mode = "navigate" },
+    ["Nemo"]               = { use = "manual", mode = "navigate" },
+    ["org.kde.dolphin"]    = { use = "manual", mode = "navigate" },
+    ["dolphin"]            = { use = "manual", mode = "navigate" },
+    ["pcmanfm-qt"]         = { use = "manual", mode = "navigate" },
   },
   notifications = {
     all      = false,
@@ -134,7 +151,7 @@ Config.defaults = {
     vim_delay_ms   = 300,
     position       = "bottom-right",
     auto_show = {
-      disabled = { "NORMAL", "VISUAL", "V-LINE", "INSERT" },
+      disabled = { "NORMAL", "VISUAL", "V-LINE", "INSERT", "NAVIGATE", "NAV-VISUAL" },
       enabled  = nil,
     },
   },

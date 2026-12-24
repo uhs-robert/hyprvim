@@ -47,10 +47,48 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 
 - All keys will pass through except for `ESC`. You may type normally, just like in Vim.
 - Keep in mind, a submap is still active while in INSERT mode. So, only your `submap_universal` keys from Hyprland will work while in a submap.
-- Press `ESC` to return to NORMAL mode.
+- Press `ESC` to return to NORMAL mode, or to NAVIGATE mode if you came from there.
 
 > [!NOTE]
 > [Learn more about bind flags here](https://wiki.hypr.land/Configuring/Basics/Binds/#bind-flags) to make keybinds global to all submaps.
+
+## 📁 Navigate Mode
+
+NORMAL edits text, so in a file explorer its keys do damage: `dd` selects and cuts every file in the folder. NAVIGATE has its own keys for files, menus and dropdowns.
+
+### Entering NAVIGATE
+
+- `SUPER + V` enters it in Thunar, Nautilus, Nemo, Dolphin and PCManFM-Qt, and in any app you [set to `navigate`](01_Configuration.md#apps)
+- `SUPER + SHIFT + V` enters it in any app, also from NORMAL. Use it for menus, dropdowns and file dialogs, which HyprVim cannot detect
+
+The mode follows the focus. Move from a text app to a file explorer and NORMAL becomes NAVIGATE; move back and it becomes NORMAL again. A NAVIGATE you entered by hand stays between text apps, and INSERT always stays INSERT.
+
+### In NAVIGATE Mode
+
+| Key                 | Description                                        |
+| ------------------- | -------------------------------------------------- |
+| `h` `j` `k` `l`     | Arrow keys (with count)                            |
+| `gg` / `G`          | First / last item                                  |
+| `CTRL+D` / `CTRL+U` | Page down / up (with count)                        |
+| `RETURN`            | Open                                               |
+| `-` or `BACKSPACE`  | Parent folder                                      |
+| `v`                 | Extend the selection with the motions above        |
+| `y`                 | Copy the selected files                            |
+| `x`                 | Cut the selected files                             |
+| `p`                 | Paste                                              |
+| `d`                 | Move the selected files to the trash (Delete key)  |
+| `r`                 | Rename (F2), then INSERT                           |
+| `/`                 | Search (Ctrl+F), then INSERT                       |
+| `i`                 | INSERT mode                                        |
+| `TAB` / `SHIFT+TAB` | Next / previous part of the window                 |
+| `m`, `'`, `` ` ``   | [Marks](04_Advanced.md#-marks), as in NORMAL       |
+| `:`                 | [Command mode](#-command-mode)                     |
+| `ESC`               | Goes to the app, e.g. to close a menu              |
+
+- `y`, `x`, `p` and `d` are single presses, unlike `yy` and `dd` in NORMAL
+- After `r` or `/`, type as usual and press `ESC` to return to NAVIGATE
+- Copied and cut files skip [registers](04_Advanced.md#-registers) and stay on the clipboard when you exit HyprVim
+- There is no undo key and no permanent delete. Where a folder has no trash, the file explorer itself may ask to delete for good
 
 ## ⌨️ Command Mode
 
@@ -60,7 +98,7 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 | --- | -------------------- |
 | `:` | Insert before cursor |
 
-Press `:` from NORMAL mode to enter COMMAND mode.
+Press `:` from NORMAL or NAVIGATE mode to enter COMMAND mode.
 
 Command mode provides powerful window management, workspace navigation, and system control.
 

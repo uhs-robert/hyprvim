@@ -83,6 +83,7 @@ end
 local function mark_submap(name, action, escape, only_existing)
   Submap.define({
     name = name,
+    kind = "picker",
     escape = escape == "marks.exit" and function() marks.dispatch_after() end or escape,
     back = false,
     catchall = "stay",

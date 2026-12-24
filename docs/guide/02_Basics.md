@@ -2,7 +2,7 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 
 ## 💻️ Enter Vim Mode
 
-**Default:** The activation chord is `SUPER + V`, which enters NORMAL mode from Hyprland.
+**Default:** The activation chord is `SUPER + V`, which enters NORMAL mode from Hyprland. In a file explorer it enters [NAVIGATE mode](03_Modes.md#-navigate-mode) instead, and `SUPER + SHIFT + V` enters NAVIGATE mode in any app.
 
 > [!IMPORTANT]
 > This is configured in `setup({ keys = { ... } })` per [Configuration](01_Configuration.md#configuration).
@@ -238,11 +238,12 @@ vjjgs → <p>       - Select 3 lines, surround with <p>lines</p>
 
 | Key                 | Description                                           |
 | ------------------- | ----------------------------------------------------- |
-| `ESC`               | Return to NORMAL mode from any mode                   |
+| `ESC`               | Return to NORMAL or NAVIGATE mode from any mode       |
 | `leader + activate` | Enter NORMAL mode or exit HyprVim, depending on state |
+| `leader + navigate` | Enter NAVIGATE mode, from Hyprland or from NORMAL     |
 | `leader + exit`     | Exit Vim mode entirely (back to Hyprland)             |
 
-The default chords are `SUPER + V` and `SUPER + ESCAPE`.
+The default chords are `SUPER + V`, `SUPER + SHIFT + V` and `SUPER + ESCAPE`. In NORMAL and NAVIGATE mode `ESC` goes to the app.
 
 ---
 

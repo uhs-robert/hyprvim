@@ -11,17 +11,28 @@
 -- stylua: ignore
 local lib      = require("hyprvim.vim.lib") ---@class VimLib
 local exit = require("hyprvim.vim.exit")
+local focus = require("hyprvim.vim.focus") ---@class VimFocus
 local features = require("hyprvim.vim.features") ---@class VimFeatures
 local commands = require("hyprvim.vim.commands") ---@class VimCommands
 local Window = require("hyprvim.hypr.window") ---@class HyprVimWindow
+local App = require("hyprvim.hypr.app") ---@class HyprVimApp
 
-local function setup(Config) Window.init(Config) end
+local function setup(Config)
+  Window.init(Config)
+  local problems = App.init(Config)
+  if not (Config.notifications.all or Config.notifications.warnings) then return end
+  for _, problem in ipairs(problems) do
+    -- Hypr.notify goes through hyprctl, which cannot connect yet while Hyprland starts.
+    hl.notification.create({ text = "HyprVim: " .. problem, icon = "warning", timeout = 15000 })
+  end
+end
 
 -- stylua: ignore
 --- @class Vim
 local Vim = {
   setup       = setup,
   exit        = exit,
+  focus       = focus,
   -- lib
   count       = lib.count,
   motion      = lib.motion,

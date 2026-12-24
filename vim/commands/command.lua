@@ -77,7 +77,7 @@ local function cycle(forward)
 end
 
 ---HyprVim submaps a person can sensibly enter; the rest are mid-keystroke states.
-local ENTERABLE_MODES = { NORMAL = true, INSERT = true, VISUAL = true, ["V-LINE"] = true }
+local ENTERABLE_MODES = { NORMAL = true, INSERT = true, VISUAL = true, ["V-LINE"] = true, NAVIGATE = true }
 
 ---Every submap Hyprland has binds for, written by the prompt shell as the bar opens.
 ---Lua cannot ask hyprctl itself: it runs on the compositor thread and would deadlock.

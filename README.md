@@ -36,7 +36,9 @@
 
 Built on Hyprland’s native submap system, uses standard GUI application keyboard shortcut macros to emulate Vim-style navigation and text editing.
 
-- **🚦 Vim Modes** - `NORMAL`, `INSERT`, `VISUAL`, `V-LINE`, and `COMMAND` modes
+- **🚦 Vim Modes** - `NORMAL`, `INSERT`, `VISUAL`, `V-LINE`, `NAVIGATE`, and `COMMAND` modes
+- **📁 Navigate Mode** - Move around file explorers, menus and dropdowns, and copy (`y`), cut (`x`), paste (`p`) and trash (`d`) files
+- **🎛️ Per-App Setting** - Turn HyprVim `off` in an app, or pick the mode that the shortcut enters there
 - **🧭 Navigation** - Character (`hjkl`), word (`w/b/e`), line (`0/$`), paragraph (`{}`), page (`Ctrl+d/u`), document (`gg/G`)
 - **✂️ Operators** - Delete (`d`), change (`c`), yank (`y`) with motion and text object support
 - **📝 Text Objects** - Inner/around word (`iw/aw`), inner/around paragraph (`ip/ap`)
@@ -275,6 +277,10 @@ Press `SUPER + V` (or your configured leader key + activation key) to enter **NO
 6. **Return to insert**: Press `i`, `a`, or other insert commands
 7. **Exit Vim mode**: Press `SUPER + V` again or `SUPER + ESC`
 
+In a file explorer, `SUPER + V` enters **NAVIGATE** mode instead. For a menu or a file dialog in any other app, press `SUPER + SHIFT + V`.
+
+> **📖 Learn more:** [Navigate mode guide](./docs/guide/03_Modes.md#-navigate-mode)
+
 ### Marks
 
 Save and jump to window positions across workspaces and monitors using `m{mark}` to set, `` `{mark} `` to jump. From the MARKS submap, use `=` to set and `-` to delete marks, or `'` / backtick again to jump to the last focused window.
@@ -316,6 +322,7 @@ require("hyprvim").setup({
   keys = {
     leader = "SUPER",
     activate = "V",
+    navigate = "SHIFT + V",                       -- NAVIGATE mode in any app; false for no bind
     exit = "ESCAPE",
   },
   applications = {
@@ -323,6 +330,11 @@ require("hyprvim").setup({
     term_flags = nil,                             -- add entries here for custom terminal launch flags
     lock = "hyprlock",
     editor = "nvim",                              -- `vim` or `nvim`
+  },
+  apps = {                      -- By exact window class; other apps are { use = "manual", mode = "normal" }
+    ["thunar"] = { use = "manual", mode = "navigate" },
+    -- the same for Nautilus, Nemo, Dolphin and PCManFM-Qt
+    -- firefox = "off",         -- HyprVim never takes keys here, e.g. with a Vim extension
   },
   notifications = {
     all = false,                -- Enable to bypass settings below and just enable all
@@ -356,6 +368,8 @@ require("hyprvim").setup({
         "VISUAL",
         "V-LINE",
         "INSERT",
+        "NAVIGATE",
+        "NAV-VISUAL",
       },
       enabled = nil, -- nil enables all except those in disabled. You could make disabled = nil and then it would work the opposite.
     },
@@ -465,7 +479,7 @@ require("hyprvim").setup({
 
 Because `keymaps` are evaluated at `setup()` call time, inside your `hyprland.lua`, any functions that you have defined there are in scope.
 
-Built-in submap names: `"NORMAL"`, `"VISUAL"`, `"V-LINE"`, `"INSERT"`, `"G-MOTION"`, `"G-VISUAL"`.
+Built-in submap names: `"NORMAL"`, `"VISUAL"`, `"V-LINE"`, `"INSERT"`, `"GOTO"`, `"G-VISUAL"`, `"NAVIGATE"`, `"NAV-VISUAL"`.
 
 ### Adding Custom Commands
 

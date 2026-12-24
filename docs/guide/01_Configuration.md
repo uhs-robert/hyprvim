@@ -14,9 +14,10 @@ Controls the chords used to enter and exit HyprVim.
 
 - `leader` defaults to `SUPER`
 - `activate` defaults to `V`
+- `navigate` defaults to `SHIFT + V`; `false` sets no bind
 - `exit` defaults to `ESCAPE`
 
-The activation chord starts NORMAL mode from Hyprland. The exit chord leaves HyprVim entirely.
+The activation chord starts NORMAL mode from Hyprland, or NAVIGATE mode in an [app set to it](#apps). The navigate chord, `SUPER + SHIFT + V`, starts NAVIGATE mode in any app, also from NORMAL. The exit chord leaves HyprVim entirely.
 
 `V` is mnemonic for Vim mode, but some setups already bind `SUPER + V` to clipboard history. If the chord does nothing after install, it is taken by something else. Set `activate` to any free key:
 
@@ -32,6 +33,30 @@ Controls the external programs HyprVim launches.
 - `term_flags` lets you override terminal launch flags (useful for terminals not covered by the built-in table)
 - `lock` is the command run by `:lock`
 - `editor` is the editor launched by the open-editor feature
+
+### `apps`
+
+Sets how much HyprVim takes over in an app, by its exact window class. `hyprctl clients` shows the class of every open window.
+
+```lua
+require("hyprvim").setup({
+  apps = {
+    firefox = "off",
+    ["my-file-manager"] = { mode = "navigate" },
+  },
+})
+```
+
+- `use = "manual"` (default) enters a mode when you press the shortcut
+- `use = "off"` never takes keys in the app: the shortcuts go to the app, and moving the focus to it exits HyprVim. Your own binds that call HyprVim, such as a mark jump, still work. `firefox = "off"` is short for `firefox = { use = "off" }`
+- `mode = "normal"` (default) or `mode = "navigate"` is the mode that suits the app, see [Navigate Mode](03_Modes.md#-navigate-mode)
+
+Thunar, Nautilus, Nemo, Dolphin and PCManFM-Qt are set to `navigate` out of the box. An unknown value shows a warning and is ignored.
+
+> [!TIP]
+> Hyprland gets a key before the app does, so HyprVim hides its shortcut from Vim extensions. If you use DesertFox in Firefox, or DesertBird in Thunderbird or Betterbird, set those apps to `off`. HyprVim cannot see which extensions are installed, so it does not do this for you.
+
+Terminals stay on `manual`. NORMAL sends them raw Vim keys for motions, but its edit keys still send GUI shortcuts such as `Ctrl+X`. If you use your shell's vi mode instead, set your terminal to `off`, e.g. `kitty = "off"`.
 
 ### `notifications`
 
