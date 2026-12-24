@@ -86,6 +86,7 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 | `ESC`               | Goes to the app, e.g. to close a menu              |
 
 - `y`, `x`, `p` and `d` are single presses, unlike `yy` and `dd` in NORMAL
+- `ESC` after `v` ends the selecting but keeps the files selected, so `d` still acts on all of them; the next motion clears the selection
 - After `r` or `/`, type as usual and press `ESC` to return to NAVIGATE
 - Copied and cut files skip [registers](04_Advanced.md#-registers) and stay on the clipboard when you exit HyprVim
 - There is no undo key and no permanent delete. Where a folder has no trash, the file explorer itself may ask to delete for good
