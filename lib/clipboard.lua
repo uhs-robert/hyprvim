@@ -67,14 +67,18 @@ function Clipboard.write_primary(text) write_selection("--primary ", text) end
 
 -- Bumped to void a save that is still waiting for wl-paste.
 local save_generation = 0
+-- Whether the newest save is still waiting; its file only appears about 100 ms after it starts.
+local is_saving = false
 
 ---Save the current clipboard so it can be restored when vim mode exits.
 ---Called when NORMAL is entered from the reset (non-vim) state, or later with nothing saved, as after NAVIGATE.
 function Clipboard.save_pre_vim()
   save_generation = save_generation + 1
   local generation = save_generation
+  is_saving = true
   read_selection("", 50, function(content)
     if generation ~= save_generation then return end
+    is_saving = false
     local out = io.open(Clipboard.pre_vim_path(), "w")
     if out then
       out:write(content)
@@ -83,9 +87,10 @@ function Clipboard.save_pre_vim()
   end)
 end
 
----Whether a clipboard is saved for vim exit.
+---Whether a clipboard is saved for vim exit, or about to be.
 ---@return boolean
 function Clipboard.has_pre_vim()
+  if is_saving then return true end
   local f = io.open(Clipboard.pre_vim_path(), "r")
   if f then f:close() end
   return f ~= nil
@@ -94,6 +99,7 @@ end
 ---Forget the saved clipboard, so that vim exit leaves the current one alone.
 function Clipboard.drop_pre_vim()
   save_generation = save_generation + 1
+  is_saving = false
   os.remove(Clipboard.pre_vim_path())
 end
 
