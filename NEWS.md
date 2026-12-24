@@ -11,6 +11,11 @@
 - **Commands say what they need**: `Enter` on a command still missing a required argument keeps the line and shows its usage, e.g. `opacity needs: <A [I] [F] | reset [WINDOW]>`, instead of running and failing. The completion menu shows each command's usage between its name and description when there is room. Argument specs take `optional = true`, including in your own `commands`, and the Quickshell prompt spec carries `min_args` and `usage` per completion and `optional` per argument, see the [Modes guide](docs/guide/03_Modes.md#spec).
 - **`:silent !cmd`** launches a shell command detached without showing its output, and Tab after `:silent !` completes command names like `:!` does.
 
+### Bug Fixes
+
+- **One Escape in NORMAL is one Escape in the app**: the app got it twice, so a single press closed a submenu together with its parent menu.
+- **Ghostty, Alacritty, footclient and xterm count as terminals**: the built-in list had names that Ghostty and Alacritty windows never have, and lacked the other two, so NORMAL sent them GUI shortcuts for motions instead of raw Vim keys.
+
 ## [v4.0.1](https://github.com/uhs-robert/hyprvim/releases/tag/v4.0.1) - 2026-09-22
 
 ### Bug Fixes
