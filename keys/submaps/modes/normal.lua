@@ -72,7 +72,13 @@ local function line_end()       vim.count.clear() send("", "END") end
 local function last_line()      vim.count.clear() send("CTRL", "END") end
 local function backspace_move() wk.close() vim.motion.send("h") end
 local function escape_gui()     vim.count.clear() send("", "ESCAPE") end
-local function escape_normal()  vim.count.clear() wk.close() vim.find.deactivate() Hypr.send("", "Escape", "activewindow") end
+local function escape_normal()
+  vim.count.clear()
+  wk.close()
+  vim.find.deactivate()
+  -- Pass the real key: a sent Escape loses its key-up while Escape is held, and the app then repeats it forever.
+  return { pass_event = true }
+end
 local function alt_passthrough(key) return function() send("ALT", key) end end
 -- stylua: ignore end
 
@@ -213,8 +219,8 @@ Submap.define({
       { "ALT + k",     alt_passthrough("up") },
       { "ALT + l",     alt_passthrough("right") },
 
-      -- Escape (non-consuming: sends Escape to the active window)
-      { "ESCAPE", escape_normal, "Escape", { non_consuming = true } },
+      -- Escape (also reaches the app)
+      { "ESCAPE", escape_normal, "Escape" },
 
       -- Global exit from vim mode
       { LEADER .. " + " .. ACT, vim.exit, nil, Bind.leave_submap_opts() },

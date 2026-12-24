@@ -190,16 +190,16 @@ function Find.prev_char() repeat_find("char_term", true) end
 ---@return string
 function Find.get_term() return state_read().find_term or "" end
 
----Dismiss the active find bar and clean up till/active state.
----Called when leaving NORMAL mode so the app's find UI is not left open.
+---Clean up till/active state on the Escape that closes the app's find bar.
+---That Escape reaches the app from the caller's key, so it is not sent here.
 function Find.deactivate()
   local t = state_read()
   local active = t["active"] or "false"
   local till = t["till"] or "false"
   if active ~= "true" and till ~= "true" then return end
-  if active == "true" then Hypr.send("", "Escape") end
   if till == "true" then
-    Hypr.send("", "LEFT")
+    -- after the Escape, or the find bar would take the LEFT instead of the text
+    hl.timer(function() Hypr.send("", "LEFT") end, { timeout = 20, type = "oneshot" })
     t["till"] = "false"
   end
   t["active"] = "false"
