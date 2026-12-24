@@ -67,12 +67,16 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 
 | Key                 | Description                                        |
 | ------------------- | -------------------------------------------------- |
-| `h` `j` `k` `l`     | Arrow keys (with count)                            |
+| `j` / `k`           | Down / up (with count)                             |
+| `l`                 | Open, like `RETURN`                                |
+| `h`                 | Parent folder                                      |
+| Arrow keys          | Move, also sideways in a grid (with count)         |
 | `gg` / `G`          | First / last item                                  |
 | `CTRL+D` / `CTRL+U` | Page down / up (with count)                        |
 | `RETURN`            | Open                                               |
 | `-` or `BACKSPACE`  | Parent folder                                      |
-| `v`                 | Extend the selection with the motions above        |
+| `SPACE`             | Select or deselect one item and move down          |
+| `v`                 | Extend the selection with the motions              |
 | `y`                 | Copy the selected files                            |
 | `x`                 | Cut the selected files                             |
 | `p`                 | Paste                                              |
@@ -83,10 +87,14 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 | `TAB` / `SHIFT+TAB` | Next / previous part of the window                 |
 | `m`, `'`, `` ` ``   | [Marks](04_Advanced.md#-marks), as in NORMAL       |
 | `:`                 | [Command mode](#-command-mode)                     |
+| `?`                 | Toggle the [WhichKey](05_WhichKey.md) HUD          |
 | `ESC`               | Goes to the app, e.g. to close a menu              |
 
+- That is for apps set to `navigate`. If you entered NAVIGATE by hand in another app, `h` and `l` are the left and right arrow keys and `SPACE` is a plain space, for menus and checkboxes
+- `SPACE` starts a selection that stays while you move: go to the next item with `hjkl` or an arrow key and press `SPACE` again. `y`, `x`, `d` or `ESC` ends it. In a grid, down is the row below
+- In a folder you just opened, nothing is selected yet. The first `SPACE` may then only show the cursor
 - `y`, `x`, `p` and `d` are single presses, unlike `yy` and `dd` in NORMAL
-- `ESC` after `v` ends the selecting but keeps the files selected, so `d` still acts on all of them; the next motion clears the selection
+- `ESC` after `v` or `SPACE` ends the selecting but keeps the files selected, so `d` still acts on all of them; the next motion clears the selection
 - After `r` or `/`, type as usual and press `ESC` to return to NAVIGATE
 - Copied and cut files skip [registers](04_Advanced.md#-registers) and stay on the clipboard when you exit HyprVim
 - There is no undo key and no permanent delete. Where a folder has no trash, the file explorer itself may ask to delete for good

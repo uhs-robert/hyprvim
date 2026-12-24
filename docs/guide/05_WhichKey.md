@@ -33,7 +33,7 @@ require("lua/plugins/hyprvim").setup({
     vim_delay_ms = 300,
     position = "bottom-right",
     auto_show = {
-      disabled = { "NORMAL", "VISUAL", "V-LINE", "INSERT", "NAVIGATE", "NAV-VISUAL" },
+      disabled = { "NORMAL", "VISUAL", "V-LINE", "INSERT", "NAVIGATE", "NAV-VISUAL", "NAV-SELECT" },
       enabled = nil,
     },
   },
@@ -48,12 +48,12 @@ The important knobs are:
 - `delay_ms` controls the normal submap delay
 - `vim_delay_ms` gives operator-pending submaps a different delay
 - `position` anchors the HUD
-- `auto_show.disabled` suppresses specific submaps
+- `auto_show.disabled` suppresses specific submaps. Your list replaces the default one, so keep the modes you stay in: `NORMAL`, `VISUAL`, `V-LINE`, `INSERT`, `NAVIGATE`, `NAV-VISUAL` and `NAV-SELECT`
 - `auto_show.enabled` whitelists only the listed submaps
 
 ### Usage
 
-The HUD auto-shows when you enter a submap and hides when you leave it. Press `SPACE` to toggle it manually from any mode.
+The HUD auto-shows when you enter a submap and hides when you leave it. Press `SPACE` to toggle it manually from any mode. In `NAVIGATE` and `NAV-SELECT`, where `SPACE` selects, press `?` instead.
 
 HyprVim also binds `leader + SHIFT + SLASH` to toggle WhichKey when the feature is enabled.
 

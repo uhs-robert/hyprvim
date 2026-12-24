@@ -37,7 +37,7 @@
 Built on Hyprland’s native submap system, uses standard GUI application keyboard shortcut macros to emulate Vim-style navigation and text editing.
 
 - **🚦 Vim Modes** - `NORMAL`, `INSERT`, `VISUAL`, `V-LINE`, `NAVIGATE`, and `COMMAND` modes
-- **📁 Navigate Mode** - Move around file explorers, menus and dropdowns, and copy (`y`), cut (`x`), paste (`p`) and trash (`d`) files
+- **📁 Navigate Mode** - Move around file explorers, menus and dropdowns, open (`l`) and go back (`h`), select one by one (`SPACE`), and copy (`y`), cut (`x`), paste (`p`) and trash (`d`) files
 - **🎛️ Per-App Setting** - Turn HyprVim `off` in an app, or pick the mode that the shortcut enters there
 - **🧭 Navigation** - Character (`hjkl`), word (`w/b/e`), line (`0/$`), paragraph (`{}`), page (`Ctrl+d/u`), document (`gg/G`)
 - **✂️ Operators** - Delete (`d`), change (`c`), yank (`y`) with motion and text object support
@@ -50,7 +50,7 @@ Built on Hyprland’s native submap system, uses standard GUI application keyboa
 - **🔁 Surround** - Wrap text with pairs (`gs` for word, `S` in visual) - supports `()`, `{}`, `[]`, `<div>`, or custom with spaces
 - **↩️ Undo/Redo** - Standard undo/redo (`u`, `Ctrl+r`)
 - **⌨️ Command Mode** - Execute commands (`:w`, `:q`, `:split`, `:float`, `:workspace`, `:reload`, etc.)
-- **🗺️ Which-Key HUD** - Shows all keybinds for submaps on entry. Press `SPACE` to toggle (requires `eww` or Quickshell)
+- **🗺️ Which-Key HUD** - Shows all keybinds for submaps on entry. Press `SPACE` to toggle, or `?` in `NAVIGATE` (requires `eww` or Quickshell)
 - **Open Vim/Nvim Anywhere** - Press `SUPER + N` to open selected text in Vim/Nvim for complex editing. Save/close to paste.
 
 > [!WARNING]
@@ -370,6 +370,7 @@ require("hyprvim").setup({
         "INSERT",
         "NAVIGATE",
         "NAV-VISUAL",
+        "NAV-SELECT",
       },
       enabled = nil, -- nil enables all except those in disabled. You could make disabled = nil and then it would work the opposite.
     },
@@ -479,7 +480,7 @@ require("hyprvim").setup({
 
 Because `keymaps` are evaluated at `setup()` call time, inside your `hyprland.lua`, any functions that you have defined there are in scope.
 
-Built-in submap names: `"NORMAL"`, `"VISUAL"`, `"V-LINE"`, `"INSERT"`, `"GOTO"`, `"G-VISUAL"`, `"NAVIGATE"`, `"NAV-VISUAL"`.
+Built-in submap names: `"NORMAL"`, `"VISUAL"`, `"V-LINE"`, `"INSERT"`, `"GOTO"`, `"G-VISUAL"`, `"NAVIGATE"`, `"NAV-VISUAL"`, `"NAV-SELECT"`.
 
 ### Adding Custom Commands
 

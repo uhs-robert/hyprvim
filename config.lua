@@ -151,7 +151,7 @@ Config.defaults = {
     vim_delay_ms   = 300,
     position       = "bottom-right",
     auto_show = {
-      disabled = { "NORMAL", "VISUAL", "V-LINE", "INSERT", "NAVIGATE", "NAV-VISUAL" },
+      disabled = { "NORMAL", "VISUAL", "V-LINE", "INSERT", "NAVIGATE", "NAV-VISUAL", "NAV-SELECT" },
       enabled  = nil,
     },
   },

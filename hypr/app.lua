@@ -69,4 +69,11 @@ function App.is_off()
   return policy ~= nil and policy.use == "off"
 end
 
+---Whether the focused app is set to `navigate`, as file explorers are.
+---@return boolean
+function App.is_navigate()
+  local policy = App.focused()
+  return policy ~= nil and policy.mode == "navigate"
+end
+
 return App
