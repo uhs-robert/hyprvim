@@ -1,11 +1,13 @@
 -- keys/submaps/modes/navigate.lua
--- NAVIGATE, NAV-VISUAL and their g-motions: file explorers, menus and dropdowns.
+-- NAVIGATE, its two selecting modes NAV-VISUAL (`v`) and NAV-SELECT (Space), and their g-motions: file explorers, menus
+-- and dropdowns.
 --
 -- Copy, cut and paste send the plain shortcuts instead of going through registers: those hold text, and writing it back
 -- would replace the files on the clipboard.
 
 local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local Bind = require("hyprvim.lib.bind") ---@class HyprVimBindLib
+local App = require("hyprvim.hypr.app") ---@class HyprVimApp
 local Clipboard = require("hyprvim.lib.clipboard") ---@class Clipboard
 local vim = require("hyprvim.vim") ---@class Vim
 local wk = require("hyprvim.whichkey") ---@class WhichKey
@@ -37,16 +39,31 @@ local function send_queued(mods, key, n)
   hl.timer(function() table.remove(waiting, 1)() end, { timeout = 1, type = "oneshot" })
 end
 
----Send a motion [count] times. A single one goes out at once, so that it repeats while its key is held, unless it would
----overtake a waiting shortcut: `d` has to act on the file selected when it was pressed.
+---Window whose item under the cursor may be unselected, so that Space has to toggle it. A plain or Shift motion selects
+---the item it lands on, and Space then only has to keep it.
+---@type string|nil
+local toggling_in = nil
+
+---@return string|nil
+local function focused_address()
+  local win = hl.get_active_window()
+  return win and win.address
+end
+
+---Send a motion [count] times. A single plain one goes out at once, so that the app repeats it while its key is held,
+---unless it would overtake a waiting shortcut: `d` has to act on the file selected when it was pressed. With a modifier
+---the app would repeat the bare key and drop the selection, so those binds repeat instead.
 ---@param mods string
 ---@param key  string
----@return fun()
-local function move(mods, key)
+---@param send_now? fun(): table|nil  how a single plain motion goes out
+---@return fun(): table|nil
+local function move(mods, key, send_now)
   return function()
     local n = vim.count.get()
-    if n == 1 and #waiting == 0 then return Hypr.send(mods, key) end
-    send_queued(mods, key, n)
+    if mods ~= "CTRL" then toggling_in = nil end
+    if mods ~= "" or n > 1 or #waiting > 0 then return send_queued(mods, key, n) end
+    if send_now then return send_now() end
+    Hypr.send(mods, key)
   end
 end
 
@@ -64,6 +81,7 @@ local function take_files(key)
 end
 
 local paste_files = cc(function()
+  toggling_in = nil -- the app selects the pasted files
   send_queued("CTRL", "V")
   navigate()
 end)
@@ -73,7 +91,33 @@ local trash_files = cc(function()
   navigate()
 end)
 
-local parent_folder = cc(function() send_queued("ALT", "Up") end)
+local parent_folder = cc(function()
+  toggling_in = nil
+  send_queued("ALT", "Up")
+end)
+
+---Queued like the file keys: once per press, and never before an earlier motion.
+local open_item = cc(function()
+  toggling_in = nil
+  send_queued("", "Return")
+end)
+
+---Toggle the item under the cursor and move on, keeping the rest of the selection.
+local select_item = cc(function()
+  local address = focused_address()
+  if toggling_in == address then send_queued("CTRL", "Space") end
+  send_queued("CTRL", "Down")
+  toggling_in = address
+  Submap.enter("NAV-SELECT")
+end)
+
+---Pick an action by app: files and folders in an explorer, menus and dialogs elsewhere.
+---@param in_explorer fun(): table|nil
+---@param elsewhere fun(): table|nil
+---@return fun(): table|nil
+local function by_app(in_explorer, elsewhere)
+  return function() return (App.is_navigate() and in_explorer or elsewhere)() end
+end
 
 ---Open a text field with a shortcut and type in it.
 ---@param mods string
@@ -96,6 +140,7 @@ end
 
 local function escape()
   wk.close()
+  toggling_in = focused_address() -- the app may drop the selection
   return pass()
 end
 
@@ -123,29 +168,34 @@ local ACTION_ROWS = {
 }
 -- stylua: ignore end
 
----Motion, count and action rows shared by NAVIGATE and NAV-VISUAL.
----@param mods string  "SHIFT" extends the selection
+---Motion, count and action rows shared by NAVIGATE, NAV-VISUAL and NAV-SELECT.
+---@param mods string  "SHIFT" extends the selection, "CTRL" leaves it alone
 ---@param goto_submap string  submap behind `g`
 ---@return table[]
 local function shared_rows(mods, goto_submap)
+  local opts = mods ~= "" and { repeating = true } or nil
   -- stylua: ignore start
   local rows = {
-    { "h",         move(mods, "Left"),      "Left" },
-    { "j",         move(mods, "Down"),      "Down" },
-    { "k",         move(mods, "Up"),        "Up" },
-    { "l",         move(mods, "Right"),     "Right" },
-    { "CTRL + d",  move(mods, "Page_Down"), "Page down" },
-    { "CTRL + u",  move(mods, "Page_Up"),   "Page up" },
+    { "j",         move(mods, "Down"),        "Down",      opts },
+    { "k",         move(mods, "Up"),          "Up",        opts },
+    -- A plain arrow key is passed on: the app would miss the key-up of a sent one.
+    { "LEFT",      move(mods, "Left", pass),  nil,         opts },
+    { "DOWN",      move(mods, "Down", pass),  nil,         opts },
+    { "UP",        move(mods, "Up", pass),    nil,         opts },
+    { "RIGHT",     move(mods, "Right", pass), nil,         opts },
+    { "CTRL + d",  move(mods, "Page_Down"),   "Page down", opts },
+    { "CTRL + u",  move(mods, "Page_Up"),     "Page up",   opts },
     { "g",         Submap.switch(goto_submap), "+Goto" },
-    { "SHIFT + g", cc(move(mods, "End")),   "Last item" },
+    { "SHIFT + g", cc(move(mods, "End")),     "Last item" },
     { "0",         count_zero },
+    { "SHIFT + SLASH", wk.toggle },
     table.unpack(ACTION_ROWS),
   }
   -- stylua: ignore end
   for i = 1, 9 do
     rows[#rows + 1] = { tostring(i), function() vim.count.append(i) end }
   end
-  for _, row in ipairs(common.footer()) do
+  for _, row in ipairs(common.exit_rows()) do
     rows[#rows + 1] = row
   end
   return rows
@@ -166,7 +216,7 @@ local function define_goto(name, parent, mods)
       {
         "g",
         function()
-          send_queued(mods, "Home")
+          move(mods, "Home")()
           Submap.enter(parent)
         end,
         "First item",
@@ -190,15 +240,21 @@ Submap.define({
     vim.count.clear()
     vim.registers.clear_pending()
     -- A value left by an earlier session must not replace the files now on the clipboard.
-    if ctx.from == "reset" then Clipboard.drop_pre_vim() end
+    if ctx.from == "reset" then
+      Clipboard.drop_pre_vim()
+      toggling_in = nil
+    end
   end,
   on_exit = function() vim.count.clear() end,
   binds = function()
     local rows = shared_rows("", "NAV-GOTO")
     -- stylua: ignore start
     local own_rows = {
-      { "v",                 Submap.switch("NAV-VISUAL"), "+Select"          },
-      { "RETURN",            pass,                        "Open"             },
+      { "h", by_app(parent_folder, move("", "Left")),     "Parent folder (Left in menus)" },
+      { "l", by_app(open_item, move("", "Right")),        "Open (Right in menus)" },
+      { "SPACE", by_app(select_item, pass),               "Select one (Space in menus)" },
+      { "v",                 Submap.switch("NAV-VISUAL"), "+Select range"    },
+      { "RETURN",            open_item,                   "Open"             },
       { "MINUS",             parent_folder,               "Parent folder"    },
       { "BackSpace",         parent_folder                                   },
       { "r",                 type_into("", "F2"),         "Rename"           },
@@ -223,21 +279,34 @@ Submap.define({
 define_goto("NAV-GOTO", "NAVIGATE", "")
 
 -- ---------------------------------------------------------------------------
--- NAV-VISUAL
+-- NAV-VISUAL and NAV-SELECT
 -- ---------------------------------------------------------------------------
 
-Submap.define({
-  name = "NAV-VISUAL",
-  kind = "navigate",
-  sticky = true,
-  escape = "NAVIGATE",
-  catchall = "stay",
-  on_enter = function() vim.count.clear() end,
-  binds = function()
-    local rows = shared_rows("SHIFT", "NAV-VISUAL-GOTO")
-    rows[#rows + 1] = { "v", navigate, "Stop selecting" }
-    return rows
-  end,
-}).setup()
+---Define a mode that keeps a selection while moving. A file key or Escape ends it.
+---@param name string
+---@param mods string  modifier that keeps the selection
+---@param own_rows table[]
+local function define_selecting(name, mods, own_rows)
+  local goto_submap = name .. "-GOTO"
+  Submap.define({
+    name = name,
+    kind = "navigate",
+    sticky = true,
+    escape = "NAVIGATE",
+    catchall = "stay",
+    on_enter = function() vim.count.clear() end,
+    binds = function()
+      local rows = shared_rows(mods, goto_submap)
+      rows[#rows + 1] = { "h", move(mods, "Left"), "Left", { repeating = true } }
+      rows[#rows + 1] = { "l", move(mods, "Right"), "Right", { repeating = true } }
+      for _, row in ipairs(own_rows) do
+        rows[#rows + 1] = row
+      end
+      return rows
+    end,
+  }).setup()
+  define_goto(goto_submap, name, mods)
+end
 
-define_goto("NAV-VISUAL-GOTO", "NAV-VISUAL", "SHIFT")
+define_selecting("NAV-VISUAL", "SHIFT", { { "v", navigate, "Stop selecting" }, { "SPACE", wk.toggle } })
+define_selecting("NAV-SELECT", "CTRL", { { "SPACE", select_item, "Select or deselect one" } })
