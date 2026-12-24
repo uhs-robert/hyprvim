@@ -14,7 +14,7 @@ Controls the chords used to enter and exit HyprVim.
 
 - `leader` defaults to `SUPER`
 - `activate` defaults to `V`
-- `navigate` defaults to `SHIFT + V`; `false` sets no bind
+- `navigate` defaults to `SHIFT + V`; `false` sets no bind, and neither does a key that `activate` or `exit` already uses
 - `exit` defaults to `ESCAPE`
 
 The activation chord starts NORMAL mode from Hyprland, or NAVIGATE mode in an [app set to it](#apps). The navigate chord, `SUPER + SHIFT + V`, starts NAVIGATE mode in any app, also from NORMAL. The exit chord leaves HyprVim entirely.
