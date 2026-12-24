@@ -12,11 +12,30 @@ local Common = {}
 --- @return string leader, string activate, string exit
 function Common.keys() return config.keys.leader or "SUPER", config.keys.activate or "V", config.keys.exit or "ESCAPE" end
 
+--- Spell a chord one way, whatever its case, spacing and modifier order.
+--- @param chord string
+--- @return string
+local function normalized(chord)
+  local names, seen = {}, {}
+  for name in chord:upper():gmatch("[^%s+]+") do
+    if not seen[name] then names[#names + 1] = name end
+    seen[name] = true
+  end
+  table.sort(names)
+  return table.concat(names, "+")
+end
+
 --- Chord that enters NAVIGATE in any app.
---- @return string|nil  nil when `keys.navigate` is false
+--- @return string|nil  nil when `keys.navigate` is false, or when the activate or exit chord already has that key
 function Common.navigate_chord()
+  local leader, activate, exit = Common.keys()
   local key = config.keys.navigate
-  return key and (Common.keys() .. " + " .. key) or nil
+  if not key then return nil end
+  local chord = leader .. " + " .. key
+  for _, taken in ipairs({ activate, exit }) do
+    if normalized(chord) == normalized(leader .. " + " .. taken) then return nil end
+  end
+  return chord
 end
 
 --- Enter NAVIGATE whatever the focused app is set to, unless that is `off`.
