@@ -15,24 +15,39 @@ local common = require("hyprvim.keys.submaps.common")
 local cc = vim.count.clear_then_fn
 local navigate = Submap.switch("NAVIGATE")
 
----Send a key [count] times. Not a VimMotion key, which a terminal would receive as a raw letter.
+---Shortcuts waiting for their timer, oldest first.
+---@type fun()[]
+local waiting = {}
+
+---Send a shortcut from a timer, after every shortcut queued before it. A shortcut sent from the bind itself stays down
+---until the key is let go, and the app would repeat it: a held `d` would trash one file after another.
+---@param mods string
+---@param key  string
+---@param n    integer|nil  defaults to 1
+local function send_queued(mods, key, n)
+  local win = hl.get_active_window()
+  -- By address, because the focus can move before the timer runs.
+  local target = win and ("address:" .. win.address)
+  waiting[#waiting + 1] = function()
+    for _ = 1, n or 1 do
+      Hypr.send(mods, key, target)
+    end
+  end
+  -- Each timer sends the oldest shortcut, not its own, so the order holds whichever timer runs first.
+  hl.timer(function() table.remove(waiting, 1)() end, { timeout = 1, type = "oneshot" })
+end
+
+---Send a motion [count] times. A single one goes out at once, so that it repeats while its key is held, unless it would
+---overtake a waiting shortcut: `d` has to act on the file selected when it was pressed.
 ---@param mods string
 ---@param key  string
 ---@return fun()
 local function move(mods, key)
-  return function() vim.motion.send(key, { shortcut = { mods, key }, force_gui = true }) end
-end
-
----Send a shortcut exactly once. A shortcut sent from the bind itself stays down until the key is let go, and the app
----would repeat it: a held `d` would trash one file after another. The timer runs outside the bind and, unlike a trip
----through hyprctl, before the next key press can move the selection.
----@param mods string
----@param key  string
-local function send_once(mods, key)
-  local win = hl.get_active_window()
-  -- By address, because the focus can move before the timer runs.
-  local target = win and ("address:" .. win.address)
-  hl.timer(function() Hypr.send(mods, key, target) end, { timeout = 1, type = "oneshot" })
+  return function()
+    local n = vim.count.get()
+    if n == 1 and #waiting == 0 then return Hypr.send(mods, key) end
+    send_queued(mods, key, n)
+  end
 end
 
 -- ── File actions ──────────────────────────────────────────────────────────────
@@ -42,23 +57,23 @@ end
 ---@return fun()
 local function take_files(key)
   return cc(function()
-    send_once("CTRL", key)
+    send_queued("CTRL", key)
     Clipboard.drop_pre_vim()
     navigate()
   end)
 end
 
 local paste_files = cc(function()
-  send_once("CTRL", "V")
+  send_queued("CTRL", "V")
   navigate()
 end)
 
 local trash_files = cc(function()
-  send_once("", "Delete")
+  send_queued("", "Delete")
   navigate()
 end)
 
-local parent_folder = cc(function() send_once("ALT", "Up") end)
+local parent_folder = cc(function() send_queued("ALT", "Up") end)
 
 ---Open a text field with a shortcut and type in it.
 ---@param mods string
@@ -67,7 +82,7 @@ local parent_folder = cc(function() send_once("ALT", "Up") end)
 local function type_into(mods, key)
   return cc(function()
     Submap.enter("INSERT")
-    send_once(mods, key)
+    send_queued(mods, key)
   end)
 end
 
@@ -115,12 +130,12 @@ local ACTION_ROWS = {
 local function shared_rows(mods, goto_submap)
   -- stylua: ignore start
   local rows = {
-    { "h",         move(mods, "Left"),      "Left",      held },
-    { "j",         move(mods, "Down"),      "Down",      held },
-    { "k",         move(mods, "Up"),        "Up",        held },
-    { "l",         move(mods, "Right"),     "Right",     held },
+    { "h",         move(mods, "Left"),      "Left" },
+    { "j",         move(mods, "Down"),      "Down" },
+    { "k",         move(mods, "Up"),        "Up" },
+    { "l",         move(mods, "Right"),     "Right" },
     { "CTRL + d",  move(mods, "Page_Down"), "Page down" },
-    { "CTRL + u",  move(mods, "Page_Up"),   "Page up",   held },
+    { "CTRL + u",  move(mods, "Page_Up"),   "Page up" },
     { "g",         Submap.switch(goto_submap), "+Goto" },
     { "SHIFT + g", cc(move(mods, "End")),   "Last item" },
     { "0",         count_zero },
@@ -151,7 +166,7 @@ local function define_goto(name, parent, mods)
       {
         "g",
         function()
-          send_once(mods, "Home")
+          send_queued(mods, "Home")
           Submap.enter(parent)
         end,
         "First item",
