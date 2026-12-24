@@ -1,21 +1,39 @@
 -- keys/init.lua
--- Global activation bind and all submap definitions.
+-- Global activation binds and all submap definitions.
 -- Called from hyprvim/init.lua after vim.setup() and whichkey.start().
 
 local Config = require("hyprvim.config") ---@class HyprVimConfigModule
+local App = require("hyprvim.hypr.app") ---@class HyprVimApp
+local common = require("hyprvim.keys.submaps.common")
 local leader = (Config.keys or {}).leader or "SUPER"
 local act = (Config.keys or {}).activate or "V"
 
--- Global Activation: Enters NORMAL mode.
-hl.bind(leader .. " + " .. act, function()
-  require("hyprvim.vim").count.clear()
-  require("hyprvim.lib.submap").enter("NORMAL")
-end)
+--- Wrap a global bind so that an app set to `off` gets the key instead.
+--- @param action fun()
+--- @return fun(): table|nil
+local function unless_off(action)
+  return function()
+    if App.is_off() then return { pass_event = true } end
+    action()
+  end
+end
+
+-- Global Activation: Enters NORMAL mode, or NAVIGATE in an app set to it.
+hl.bind(
+  leader .. " + " .. act,
+  unless_off(function()
+    require("hyprvim.vim").count.clear()
+    require("hyprvim.lib.submap").enter("NORMAL")
+  end)
+)
+
+local navigate_chord = common.navigate_chord()
+if navigate_chord then hl.bind(navigate_chord, unless_off(common.navigate_by_hand)) end
 
 -- Global WhichKey Toggles
 if Config.which_key and Config.which_key.enabled then
   local wk = require("hyprvim.whichkey") ---@class WhichKey
-  hl.bind(leader .. " + SHIFT + SLASH", function() wk.toggle() end)
+  hl.bind(leader .. " + SHIFT + SLASH", unless_off(function() wk.toggle() end))
   -- Escape and BackSpace close an open HUD and stop there; with the HUD hidden they reach the focused app as usual.
   local function close_or_pass()
     if not wk.is_visible() then return { pass_event = true } end

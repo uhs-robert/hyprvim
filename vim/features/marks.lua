@@ -86,6 +86,9 @@ function Marks.set_after(submap)
   end
 end
 
+---Forget the stored after-submap.
+function Marks.clear_after() os.remove(after_path()) end
+
 ---Read the stored after-submap, remove the state file, and switch to that mode.
 ---A `"reset"` target means a full vim exit (clipboard restore + submap reset).
 ---Missing file defaults to `"reset"`: the in-vim entry points always call set_after

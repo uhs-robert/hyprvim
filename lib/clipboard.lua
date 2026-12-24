@@ -62,10 +62,16 @@ function Clipboard.write(text) write_selection((#text == 1) and "--type text/pla
 ---@param text string
 function Clipboard.write_primary(text) write_selection("--primary ", text) end
 
+-- Bumped to void a save that is still waiting for wl-paste.
+local save_generation = 0
+
 ---Save the current clipboard so it can be restored when vim mode exits.
 ---Called once when entering NORMAL from the reset (non-vim) state.
 function Clipboard.save_pre_vim()
+  save_generation = save_generation + 1
+  local generation = save_generation
   read_selection("", 50, function(content)
+    if generation ~= save_generation then return end
     local out = io.open(Clipboard.pre_vim_path(), "w")
     if out then
       out:write(content)
@@ -74,13 +80,19 @@ function Clipboard.save_pre_vim()
   end)
 end
 
+---Forget the saved clipboard, so that vim exit leaves the current one alone.
+function Clipboard.drop_pre_vim()
+  save_generation = save_generation + 1
+  os.remove(Clipboard.pre_vim_path())
+end
+
 ---Restore the clipboard saved by save_pre_vim(). Called on vim exit.
 function Clipboard.restore_pre_vim()
   local f = io.open(Clipboard.pre_vim_path(), "r")
-  if not f then return end
+  if not f then return Clipboard.drop_pre_vim() end
   local content = f:read("*a") or ""
   f:close()
-  os.remove(Clipboard.pre_vim_path())
+  Clipboard.drop_pre_vim()
   if content ~= "" then Clipboard.write(content) end
 end
 

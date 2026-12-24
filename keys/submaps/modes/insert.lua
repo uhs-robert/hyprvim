@@ -5,7 +5,8 @@ local common = require("hyprvim.keys.submaps.common")
 
 Submap.define({
   name = "INSERT",
-  escape = "NORMAL",
+  kind = "insert",
+  escape = function() Submap.enter(Submap.kind(Submap.previous) == "navigate" and "NAVIGATE" or "NORMAL") end,
   back = false,
   binds = common.exit_rows(),
 }).setup()

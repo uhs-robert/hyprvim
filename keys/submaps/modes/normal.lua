@@ -132,7 +132,7 @@ Submap.define({
     end
 
     -- stylua: ignore start
-    return {
+    local rows = {
       { "SPACE", wk.toggle },
 
       -- Mode switches
@@ -227,5 +227,8 @@ Submap.define({
       { LEADER .. " + " .. EXIT, vim.exit, nil, Bind.leave_submap_opts() },
     }
     -- stylua: ignore end
+    local navigate_chord = common.navigate_chord()
+    if navigate_chord then rows[#rows + 1] = { navigate_chord, common.navigate_by_hand, "Navigate mode" } end
+    return rows
   end,
 }).setup()

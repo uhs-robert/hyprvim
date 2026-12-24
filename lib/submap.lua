@@ -1,5 +1,6 @@
 --- Submap lifecycle manager for HyprVim.
 local Bind = require("hyprvim.lib.bind") ---@class HyprVimBindLib
+local App = require("hyprvim.hypr.app") ---@class HyprVimApp
 
 --- @class HyprVimSubmap
 local Submap = {
@@ -19,6 +20,7 @@ local Submap = {
 
 --- @class SubmapSpec
 --- @field name      string
+--- @field kind?     "text"|"navigate"|"insert"|"picker"  What the mode acts on; defaults to "text". Pickers (marks, registers) act on no app, so every app allows them
 --- @field desc?     string
 --- @field enter?    string|string[]
 --- @field escape?   "reset"|"previous"|string|false|fun(ctx: SubmapContext)  Exit on ESCAPE; defaults to "reset"
@@ -55,14 +57,58 @@ local function fire_exit(spec, from, to)
   if spec and spec.on_exit then spec.on_exit(context({ from = from, to = to })) end
 end
 
---- Activate a named submap, firing exit/enter hooks.
+--- @param name string|nil
+--- @return "text"|"navigate"|"insert"|"picker"|nil  nil when the submap is not HyprVim's
+function Submap.kind(name)
+  local spec = Submap.registry[name]
+  return spec and (spec.kind or "text")
+end
+
+--- App mode the active mode was last fitted to. It tells a NAVIGATE that came from an explorer, which follows the
+--- focus back to NORMAL, from one entered by hand, which stays.
+--- @type "normal"|"navigate"|nil
+local fitted_to = nil
+
+--- The mode that suits the focused app in place of the named one.
+--- @param name string  a registered submap
+--- @return string|nil  nil when the app is `off` and refuses the mode
+local function fit(name)
+  local kind = Submap.kind(name)
+  local app = App.focused()
+  if kind == "picker" or not app then return name end
+  if app.use == "off" then return nil end
+  if app.mode == "navigate" and kind == "text" then return "NAVIGATE" end
+  if app.mode == "normal" and kind == "navigate" and fitted_to == "navigate" then return "NORMAL" end
+  return name
+end
+
+--- Record the focused app as the one the named mode suits. INSERT and the pickers leave the record alone, so it still
+--- describes the mode they return to.
+--- @param name string
+local function remember_fit(name)
+  local kind, app = Submap.kind(name), App.focused()
+  if app and (kind == "text" or kind == "navigate") then fitted_to = app.mode end
+end
+
+--- Activate a named submap, or the one that suits the focused app, firing exit/enter hooks.
+--- An app set to `off` refuses every mode but the pickers, which ends vim mode.
 --- Re-entering the current submap only re-dispatches (no hooks, no state change).
 --- @param name string
-function Submap.enter(name)
+--- @param opts? { by_hand?: boolean }  by_hand: NAVIGATE asked for outright, so it stays in an app that suits NORMAL
+function Submap.enter(name, opts)
   if name == "reset" then return Submap.reset() end
+  if not Submap.registry[name] then return end
 
+  if opts and opts.by_hand then fitted_to = nil end
+  local fitting = fit(name)
+  if not fitting then
+    local in_user_submap = Submap.current ~= "reset" and not Submap.registry[Submap.current]
+    if not in_user_submap then require("hyprvim.vim.focus").leave_vim() end
+    return
+  end
+  name = fitting
+  remember_fit(name)
   local next_spec = Submap.registry[name]
-  if not next_spec then return end
 
   if name == Submap.current then
     hl.dispatch(hl.dsp.submap(name))
@@ -92,6 +138,7 @@ function Submap.reset(opts)
 
   Submap.previous = prev_name
   Submap.current = "reset"
+  fitted_to = nil
 
   hl.dispatch(hl.dsp.submap("reset"))
 end
@@ -128,14 +175,25 @@ function Submap.back()
   return Submap.reset()
 end
 
---- Reconcile tracked state with a keybinds.submap event (covers raw/async dispatches).
---- State only, hooks never fire.
+--- Swap the active mode for the one that suits the focused app, if it is another one.
+function Submap.refit()
+  local active = hl.get_current_submap()
+  if not Submap.registry[active] then return end
+  if fit(active) == active then return remember_fit(active) end
+  Submap.enter(active)
+end
+
+--- Reconcile tracked state with a keybinds.submap event (covers raw/async dispatches, such as the editor's return).
+--- State only: hooks fire only when the focused app needs another mode.
 --- @param name string|nil  event payload ("" = reset)
 function Submap.sync(name)
   if name == nil or name == "" or name == "reset" then return end
   if name == Submap.current then return end
+  local is_stale = name ~= hl.get_current_submap()
+  if is_stale then return end
   Submap.previous = Submap.current
   Submap.current = name
+  Submap.refit()
 end
 
 --- Resolve catchall policy, defaulting to false.

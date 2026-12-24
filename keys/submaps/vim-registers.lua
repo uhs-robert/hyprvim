@@ -15,6 +15,7 @@ end
 
 Submap.define({
   name = "REGISTERS",
+  kind = "picker",
   on_enter = function() vim.count.clear() end,
   escape = "previous",
   catchall = "stay",

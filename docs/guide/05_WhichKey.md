@@ -33,7 +33,7 @@ require("lua/plugins/hyprvim").setup({
     vim_delay_ms = 300,
     position = "bottom-right",
     auto_show = {
-      disabled = { "NORMAL", "VISUAL", "V-LINE", "INSERT" },
+      disabled = { "NORMAL", "VISUAL", "V-LINE", "INSERT", "NAVIGATE", "NAV-VISUAL" },
       enabled = nil,
     },
   },

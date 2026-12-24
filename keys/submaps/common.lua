@@ -4,12 +4,26 @@
 local wk = require("hyprvim.whichkey") ---@class WhichKey
 local vim = require("hyprvim.vim") ---@class Vim
 local config = require("hyprvim.config") ---@class HyprVimConfigModule
+local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local Bind = require("hyprvim.lib.bind") ---@class HyprVimBindLib
 
 local Common = {}
 
 --- @return string leader, string activate, string exit
 function Common.keys() return config.keys.leader or "SUPER", config.keys.activate or "V", config.keys.exit or "ESCAPE" end
+
+--- Chord that enters NAVIGATE in any app.
+--- @return string|nil  nil when `keys.navigate` is false
+function Common.navigate_chord()
+  local key = config.keys.navigate
+  return key and (Common.keys() .. " + " .. key) or nil
+end
+
+--- Enter NAVIGATE whatever the focused app is set to, unless that is `off`.
+function Common.navigate_by_hand()
+  vim.count.clear()
+  Submap.enter("NAVIGATE", { by_hand = true })
+end
 
 --- LEADER+ACT / LEADER+EXIT exit-vim rows.
 --- @return table[]
