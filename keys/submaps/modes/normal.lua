@@ -88,7 +88,8 @@ Submap.define({
   escape = false,
   catchall = "stay",
   on_enter = function(ctx)
-    if ctx.from == "reset" then require("hyprvim.lib.clipboard").save_pre_vim() end
+    local Clipboard = require("hyprvim.lib.clipboard") ---@class Clipboard
+    if ctx.from == "reset" or not Clipboard.has_pre_vim() then Clipboard.save_pre_vim() end
   end,
   on_exit = function(ctx)
     local keep = { GOTO = true, CHANGE = true, YANK = true, DELETE = true, ["R-CHAR"] = true }
