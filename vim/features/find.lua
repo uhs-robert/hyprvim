@@ -199,7 +199,11 @@ function Find.deactivate()
   if active ~= "true" and till ~= "true" then return end
   if till == "true" then
     -- after the Escape, or the find bar would take the LEFT instead of the text
-    hl.timer(function() Hypr.send("", "LEFT") end, { timeout = 20, type = "oneshot" })
+    local win = hl.get_active_window()
+    if win then
+      local target = "address:" .. win.address
+      hl.timer(function() Hypr.send("", "LEFT", target) end, { timeout = 20, type = "oneshot" })
+    end
     t["till"] = "false"
   end
   t["active"] = "false"
