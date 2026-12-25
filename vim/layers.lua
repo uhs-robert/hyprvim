@@ -20,6 +20,12 @@ local FULLSCREEN = 2 -- fullscreen_mode; 1 is maximized
 ---@type table<string, true>
 local assumed = {}
 
+---Addresses of the layers that took no keys when last looked at. One that is on demand at a later key press may have taken
+---the keyboard as an exclusive layer in between, which sends no event. Quickshell popups do that when they open on hover
+---and are then clicked. It counts once only, or a bar that stays open would hold the mode again after every focus change.
+---@type table<string, true>
+local took_no_keys = {}
+
 ---Where the pointer was when a window last got the focus. If it has not moved since, it did not give a layer the
 ---keyboard, even when it rests on one.
 ---@type HL.Vec2|nil
@@ -43,7 +49,7 @@ local function is_hovered(layer)
 end
 
 ---Hand the keys to the layers or take them back, whichever fits now.
----@param opts? { closing?: string, is_key_press?: boolean }  closing: address of a layer that is still listed while it closes
+---@param opts? { closing?: string, is_key_press?: boolean, is_focus_change?: boolean }  closing: address of a layer that is still listed while it closes
 local function hand_over_keys(opts)
   opts = opts or {}
   local has_keys = false
@@ -54,8 +60,10 @@ local function hand_over_keys(opts)
         assumed[address] = true
       elseif interactivity == NONE then
         assumed[address] = nil
-      elseif interactivity == ON_DEMAND and opts.is_key_press and not assumed[address] and is_hovered(layer) then
-        assumed[address] = true
+        took_no_keys[address] = true
+      elseif interactivity == ON_DEMAND and (opts.is_key_press or opts.is_focus_change) then
+        if opts.is_key_press and (took_no_keys[address] or is_hovered(layer)) then assumed[address] = true end
+        took_no_keys[address] = nil
       end
       has_keys = has_keys or assumed[address] ~= nil
     end
@@ -66,21 +74,20 @@ end
 
 ---@param layer HL.LayerSurface
 local function on_opened(layer)
-  if layer.keyboard_interactivity == NONE then return end
-  assumed[layer.address] = true
+  if layer.keyboard_interactivity ~= NONE then assumed[layer.address] = true end
   hand_over_keys()
 end
 
 ---@param layer HL.LayerSurface
 local function on_closed(layer)
-  assumed[layer.address] = nil
+  assumed[layer.address], took_no_keys[layer.address] = nil, nil
   hand_over_keys({ closing = layer.address })
 end
 
 local function on_window_active()
   assumed = {}
   pointer_at_focus = hl.get_cursor_pos()
-  hand_over_keys()
+  hand_over_keys({ is_focus_change = true })
 end
 
 ---Runs before the binds of the same key, so the first key typed already reaches a layer that took the keyboard after it

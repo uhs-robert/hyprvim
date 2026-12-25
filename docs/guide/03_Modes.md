@@ -107,9 +107,10 @@ While a launcher or popup has the keyboard, HyprVim steps aside in every mode: e
 - `SUPER + V` pressed in the launcher leaves the waiting mode, so it does not come back
 - A bar or panel that is only visible changes nothing
 
-Some popups share the keyboard with the window behind them, and Hyprland does not say which of the two has it. HyprVim assumes the popup has it from when it opens, or from a key pressed with the pointer over it, until it closes or a window gets the focus. That guess can be wrong in two cases:
+Some popups share the keyboard with the window behind them, and Hyprland does not say which of the two has it. HyprVim assumes the popup has it from when it opens, or from a key pressed with the pointer over it, until it closes or a window gets the focus. A popup that opened without the keyboard, as on hover, and can take it later counts from the next key. That guess can be wrong in these cases:
 
 - You move the pointer from the popup back to the window while the popup stays open. The mode can stay off, and keys reach the app as plain typing. Close the popup, or focus another window and come back
+- A bar that can take the keyboard starts, or starts to accept it, while you work. The mode can stay off until the focus changes. A large overlay that is partly click-through can pause it too, when the pointer is over it
 - With `mouse_refocus = false` in Hyprland, you move the pointer over such a popup that was already open and leave it before typing. The popup keeps the keyboard, but HyprVim still takes the keys. Press a key with the pointer over the popup, or close it
 
 ## ⌨️ Command Mode

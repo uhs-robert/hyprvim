@@ -15,7 +15,7 @@
 
 ### Bug Fixes
 
-- **Launchers and popups get their keys** ([#41](https://github.com/uhs-robert/hyprvim/issues/41)): with a mode on, typing in a launcher such as rofi ran as commands in the window behind it, so `d` in NAVIGATE could trash a file. HyprVim now steps aside while a launcher or popup has the keyboard and brings the mode back afterwards. This needs Hyprland 0.57 or newer. For popups that share the keyboard with the window it is a guess, which can be wrong in two cases, see the [Modes guide](docs/guide/03_Modes.md#-launchers-and-popups).
+- **Launchers and popups get their keys** ([#41](https://github.com/uhs-robert/hyprvim/issues/41)): with a mode on, typing in a launcher such as rofi ran as commands in the window behind it, so `d` in NAVIGATE could trash a file. HyprVim now steps aside while a launcher or popup has the keyboard and brings the mode back afterwards. This needs Hyprland 0.57 or newer. For popups that share the keyboard with the window it is a guess, which can be wrong in a few cases, see the [Modes guide](docs/guide/03_Modes.md#-launchers-and-popups).
 - **One Escape in NORMAL is one Escape in the app**: the app got it twice, so a single press closed a submenu together with its parent menu.
 - **Exiting HyprVim keeps copied files**: entering and leaving NORMAL replaced files on the clipboard with their paths as text, so they could no longer be pasted in a file explorer.
 - **Ghostty, Alacritty, footclient and xterm count as terminals**: the built-in list had names that Ghostty and Alacritty windows never have, and lacked the other two, so NORMAL sent them GUI shortcuts for motions instead of raw Vim keys.
