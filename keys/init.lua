@@ -22,8 +22,13 @@ end
 hl.bind(
   leader .. " + " .. act,
   unless_off(function()
-    require("hyprvim.vim").count.clear()
-    require("hyprvim.lib.submap").enter("NORMAL")
+    local vim = require("hyprvim.vim")
+    local Submap = require("hyprvim.lib.submap")
+    -- Pressed in a launcher or popup, where the exit bind of the mode behind it is not live.
+    if Submap.is_waiting() then return vim.exit() end
+    vim.count.clear()
+    vim.layers.forget_on_demand()
+    Submap.enter("NORMAL")
   end)
 )
 

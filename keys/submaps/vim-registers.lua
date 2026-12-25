@@ -51,4 +51,7 @@ Submap.define({
   end,
 }).setup()
 
-reg.enter_registers = function() Submap.enter("REGISTERS") end
+reg.enter_registers = function()
+  vim.layers.forget_on_demand()
+  Submap.enter("REGISTERS")
+end
