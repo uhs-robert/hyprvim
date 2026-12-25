@@ -21,6 +21,7 @@ local Submap = {
 --- @class SubmapSpec
 --- @field name      string
 --- @field kind?     "text"|"navigate"|"insert"|"picker"  What the mode acts on; defaults to "text". Pickers (marks, registers) act on no app, so every app allows them
+--- @field on_other_window? string  Mode to enter when another window gets the focus, for a mode tied to one window
 --- @field desc?     string
 --- @field enter?    string|string[]
 --- @field escape?   "reset"|"previous"|string|false|fun(ctx: SubmapContext)  Exit on ESCAPE; defaults to "reset"
