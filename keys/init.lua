@@ -18,18 +18,18 @@ local function unless_off(action)
   end
 end
 
+local enter_vim = unless_off(function()
+  require("hyprvim.vim").count.clear()
+  require("hyprvim.lib.submap").enter("NORMAL")
+end)
+
 -- Global Activation: Enters NORMAL mode, or NAVIGATE in an app set to it.
-hl.bind(
-  leader .. " + " .. act,
-  unless_off(function()
-    local vim = require("hyprvim.vim")
-    local Submap = require("hyprvim.lib.submap")
-    -- Pressed in a launcher or popup, where the exit bind of the mode behind it is not live.
-    if Submap.is_waiting() then return vim.exit() end
-    vim.count.clear()
-    Submap.enter("NORMAL")
-  end)
-)
+hl.bind(leader .. " + " .. act, function()
+  -- Pressed in a launcher or popup, where the exit bind of the mode behind it is not live. Marks and registers can wait
+  -- over an `off` app too.
+  if require("hyprvim.lib.submap").is_waiting() then return require("hyprvim.vim").exit() end
+  return enter_vim()
+end)
 
 local navigate_chord = common.navigate_chord()
 if navigate_chord then hl.bind(navigate_chord, unless_off(common.navigate_by_hand)) end
