@@ -136,6 +136,13 @@ local select_item = cc(function()
   Submap.enter("NAV-SELECT")
 end)
 
+---Extend the selection from the item under the cursor. Shift+motion extends from the app's anchor, which Ctrl+motion and
+---some clicks leave behind on another item. Ctrl+Space brings it to the cursor, and twice leaves the selection as it was.
+local select_range = cc(function()
+  if App.is_navigate() then send_queued("CTRL", "Space", 2) end
+  Submap.enter("NAV-VISUAL")
+end)
+
 ---Pick an action by app: files and folders in an explorer, menus and dialogs elsewhere.
 ---@param in_explorer fun(): table|nil
 ---@param elsewhere fun(): table|nil
@@ -173,6 +180,19 @@ end
 local function count_zero()
   if vim.count.peek() ~= "" then vim.count.append(0) end
 end
+
+-- A click can change the tab, the folder or the selection without HyprVim seeing it, so it ends any selecting. The wheel
+-- changes none of them.
+local click_row = {
+  { "mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse:277", "mouse:278", "mouse:279" },
+  function()
+    toggling_in = nil
+    opened_from = nil
+    navigate()
+  end,
+  nil,
+  { ignore_mods = true, non_consuming = true, transparent = true },
+}
 
 ---@param after string  submap to enter once the mark is set or jumped to
 ---@param enter fun()
@@ -214,6 +234,7 @@ local function shared_rows(mods, goto_submap)
     { "SHIFT + g", cc(move(mods, "End")),     "Last item" },
     { "0",         count_zero },
     { "SHIFT + SLASH", wk.toggle },
+    click_row,
     table.unpack(ACTION_ROWS),
   }
   -- stylua: ignore end
@@ -248,6 +269,7 @@ local function define_goto(name, parent, mods, on_other_window)
         end,
         "First item",
       },
+      click_row,
       table.unpack(common.footer()),
     },
   }).setup()
@@ -283,7 +305,7 @@ Submap.define({
       { "h", by_app(parent_folder, move("", "Left")),     "Parent folder (Left in menus)" },
       { "l", by_app(open_item, move("", "Right")),        "Open (Right in menus)" },
       { "SPACE", by_app(select_item, pass),               "Select one (Space in menus)" },
-      { "v",                 Submap.switch("NAV-VISUAL"), "+Select range"    },
+      { "v",                 select_range,                "+Select range"    },
       { "RETURN",            open_item,                   "Open"             },
       { "MINUS",             parent_folder,               "Parent folder"    },
       { "BackSpace",         parent_folder                                   },
@@ -297,8 +319,6 @@ Submap.define({
       { "GRAVE",      mark("reset", function() vim.marks.enter_jump() end),    "+Marks then exit" },
       { "SHIFT + SEMICOLON", cc(vim.command.prompt),      "Command mode (:)" },
       { "ESCAPE",            escape,                      "Escape"           },
-      -- A click puts the cursor somewhere, so the first Space must not look for the first item.
-      { "mouse:272", function() opened_from = nil end, nil, { ignore_mods = true, non_consuming = true, transparent = true } },
     }
     -- stylua: ignore end
     for _, row in ipairs(own_rows) do
@@ -314,7 +334,8 @@ define_goto("NAV-GOTO", "NAVIGATE", "")
 -- NAV-VISUAL and NAV-SELECT
 -- ---------------------------------------------------------------------------
 
----Define a mode that keeps a selection while moving. A file key, Escape or another window getting the focus ends it.
+---Define a mode that keeps a selection while moving. A file key, Escape, a click or another window getting the focus
+---ends it.
 ---@param name string
 ---@param mods string  modifier that keeps the selection
 ---@param own_rows table[]
