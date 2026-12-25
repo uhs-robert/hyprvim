@@ -27,7 +27,6 @@ hl.bind(
     -- Pressed in a launcher or popup, where the exit bind of the mode behind it is not live.
     if Submap.is_waiting() then return vim.exit() end
     vim.count.clear()
-    vim.layers.forget_on_demand()
     Submap.enter("NORMAL")
   end)
 )

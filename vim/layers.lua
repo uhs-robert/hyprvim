@@ -102,14 +102,6 @@ local function on_unload()
   end
 end
 
----Stop assuming that an on-demand layer has the keyboard, for a mode the user asks for by shortcut: a bar that was
----already there must not hold it. Does nothing while a mode is held, as the shortcut was then pressed in the layer.
-function Layers.forget_on_demand()
-  if Submap.is_waiting() then return end
-  assumed = {}
-  hand_over_keys()
-end
-
 ---Register after the focus handler, so that a held mode is fitted to the new window before it goes live.
 function Layers.start()
   -- Older versions lack some of these events and fields, and an unknown event is a config error.
