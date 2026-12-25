@@ -54,7 +54,7 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 
 ## 📁 Navigate Mode
 
-NORMAL edits text, so in a file explorer its keys do damage: `dd` selects and cuts every file in the folder. NAVIGATE has its own keys for files, menus and dropdowns.
+NAVIGATE is for file explorers, menus and dropdowns. It has its own keys, because NORMAL is made for text and its editing keys would act on every file in the folder.
 
 ### Entering NAVIGATE
 
@@ -93,7 +93,7 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 - That is for apps set to `navigate`. If you entered NAVIGATE by hand in another app, `h` and `l` are the left and right arrow keys and `SPACE` is a plain space, for menus and checkboxes
 - `SPACE` starts a selection that stays while you move: go to the next item with `hjkl` or an arrow key and press `SPACE` again. `y`, `x`, `d` or `ESC` ends it, and so does a mouse click or moving the focus to another window; `v` ends the same way. In a grid, down is the row below
 - After `p` the pasted files are selected, and `SPACE` keeps them. To start a new selection, move first
-- `y`, `x`, `p` and `d` are single presses, unlike `yy` and `dd` in NORMAL
+- `y`, `x`, `p` and `d` act on the first press, so pressing `d` twice can trash two files
 - `ESC` after `v` or `SPACE` ends the selecting but keeps the files selected, so `d` still acts on all of them; the next motion clears the selection
 - After clearing a `v` selection with `ESC`, move once before you press `v` again. In the icon and compact views the old range can come back otherwise
 - After `r` or `/`, type as usual and press `ESC` to return to NAVIGATE
