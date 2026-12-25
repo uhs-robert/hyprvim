@@ -114,12 +114,17 @@ mark_submap("SET-MARK", function(c) marks.set(c) end, "marks.exit", false)
 local refresh_jump = mark_submap("MARKS", function(c) marks.jump(c) end, "marks.exit", true)
 local refresh_delete = mark_submap("DELETE-MARK", function(c) marks.delete(c) end, "marks.exit", true)
 
-marks.enter_set = function() Submap.enter("SET-MARK") end
+marks.enter_set = function()
+  vim.layers.forget_on_demand()
+  Submap.enter("SET-MARK")
+end
 marks.enter_jump = function()
   if refresh_jump then refresh_jump() end
+  vim.layers.forget_on_demand()
   Submap.enter("MARKS")
 end
 marks.enter_delete = function()
   if refresh_delete then refresh_delete() end
+  vim.layers.forget_on_demand()
   Submap.enter("DELETE-MARK")
 end

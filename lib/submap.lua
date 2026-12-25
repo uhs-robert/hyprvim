@@ -70,6 +70,56 @@ end
 --- @type "normal"|"navigate"|nil
 local fitted_to = nil
 
+---Whether a layer (launcher, popup) has the keyboard. No mode is live then, but the tracked one still follows timers and
+---the focus.
+local is_held = false
+
+---Mode that goes live once the layer gives the keyboard back.
+---@type string|nil
+local waiting = nil
+
+---Make a submap live in Hyprland, or let it wait while a layer has the keyboard.
+---@param name string
+local function go_live(name)
+  if is_held then
+    waiting = name ~= "reset" and name or nil
+    return
+  end
+  hl.dispatch(hl.dsp.submap(name))
+end
+
+---Give every key to the layer that has the keyboard. Not an exit: no hooks run, and counts, marks and selections stay.
+---The user's own submaps stay live.
+function Submap.hold()
+  if is_held then return end
+  is_held = true
+  local live = hl.get_current_submap()
+  if not Submap.registry[live] then return end
+  waiting = live
+  hl.dispatch(hl.dsp.submap("reset"))
+end
+
+---Bring the waiting mode back.
+function Submap.release()
+  if not is_held then return end
+  local name = waiting
+  is_held, waiting = false, nil
+  local live = hl.get_current_submap()
+  local is_in_user_submap = live ~= "" and live ~= "reset"
+  if name and not is_in_user_submap then hl.dispatch(hl.dsp.submap(name)) end
+end
+
+---@return boolean
+function Submap.is_held() return is_held end
+
+---Whether a mode comes back once the layer gives the keyboard back.
+---@return boolean
+function Submap.is_waiting() return waiting ~= nil end
+
+---The live submap, or the mode waiting to be.
+---@return string
+function Submap.active() return waiting or hl.get_current_submap() end
+
 --- The mode that suits the focused app in place of the named one.
 --- @param name string  a registered submap
 --- @return string|nil  nil when the app is `off` and refuses the mode
@@ -112,7 +162,7 @@ function Submap.enter(name, opts)
   local next_spec = Submap.registry[name]
 
   if name == Submap.current then
-    hl.dispatch(hl.dsp.submap(name))
+    go_live(name)
     return
   end
 
@@ -122,7 +172,7 @@ function Submap.enter(name, opts)
   Submap.previous = prev_name
   Submap.current = name
 
-  hl.dispatch(hl.dsp.submap(name))
+  go_live(name)
 
   if next_spec.on_enter then next_spec.on_enter(context({ from = prev_name, to = name, spec = next_spec })) end
 end
@@ -131,7 +181,7 @@ end
 ---@param opts? { is_temporary?: boolean }  if is_temporary, only dispatch to Hyprland without updating state
 function Submap.reset(opts)
   if opts and opts.is_temporary then
-    hl.dispatch(hl.dsp.submap("reset"))
+    go_live("reset")
     return
   end
   local prev_name = Submap.current
@@ -141,7 +191,7 @@ function Submap.reset(opts)
   Submap.current = "reset"
   fitted_to = nil
 
-  hl.dispatch(hl.dsp.submap("reset"))
+  go_live("reset")
 end
 
 --- Exit the submap according to its spec.escape policy.
@@ -178,7 +228,7 @@ end
 
 --- Swap the active mode for the one that suits the focused app, if it is another one.
 function Submap.refit()
-  local active = hl.get_current_submap()
+  local active = Submap.active()
   if not Submap.registry[active] then return end
   if fit(active) == active then return remember_fit(active) end
   Submap.enter(active)
@@ -194,6 +244,10 @@ function Submap.sync(name)
   if name ~= Submap.current then
     Submap.previous = Submap.current
     Submap.current = name
+  end
+  if is_held and Submap.registry[name] then
+    waiting = name
+    hl.dispatch(hl.dsp.submap("reset"))
   end
   -- Also for the tracked mode: after a raw reset it is still tracked, and the focus can have moved to another app.
   Submap.refit()

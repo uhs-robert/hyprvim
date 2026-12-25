@@ -100,6 +100,18 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 - Copied and cut files skip [registers](04_Advanced.md#-registers) and stay on the clipboard when you exit HyprVim
 - There is no undo key and no permanent delete. Where a folder has no trash, the file explorer itself may ask to delete for good
 
+## 🚀 Launchers and Popups
+
+While a launcher or popup has the keyboard, HyprVim steps aside in every mode: each key reaches the launcher and nothing happens in the window behind it. When it closes, the mode comes back with its count and selection. If another window has the focus by then, you get the mode that suits that window. This needs Hyprland 0.57 or newer.
+
+- `SUPER + V` pressed in the launcher leaves the waiting mode, so it does not come back
+- A bar or panel that is only visible changes nothing
+
+Some popups share the keyboard with the window behind them, and Hyprland does not say which of the two has it. HyprVim assumes the popup has it from when it opens, or from a key pressed with the pointer over it, until it closes or a window gets the focus. That guess can be wrong in two cases:
+
+- You move the pointer from the popup back to the window while the popup stays open. The mode can stay off, and keys reach the app as plain typing. Close the popup, or focus another window and come back
+- With `mouse_refocus = false` in Hyprland, you move the pointer over such a popup that was already open and leave it before typing. The popup keeps the keyboard, but HyprVim still takes the keys. Press a key with the pointer over the popup, or close it
+
 ## ⌨️ Command Mode
 
 ### Entering COMMAND from NORMAL

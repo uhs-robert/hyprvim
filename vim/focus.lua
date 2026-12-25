@@ -30,7 +30,7 @@ function Focus.on_window_active()
   if not win or not is_new_window then return end
 
   -- Nothing to do outside vim mode, during a prompt (submap reset, state kept) and in the user's own submaps.
-  local spec = Submap.registry[hl.get_current_submap()]
+  local spec = Submap.registry[Submap.active()]
   if not spec then return end
 
   if App.is_off() then return Focus.leave_vim() end

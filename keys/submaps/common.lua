@@ -41,6 +41,7 @@ end
 --- Enter NAVIGATE whatever the focused app is set to, unless that is `off`.
 function Common.navigate_by_hand()
   vim.count.clear()
+  vim.layers.forget_on_demand()
   Submap.enter("NAVIGATE", { by_hand = true })
 end
 
