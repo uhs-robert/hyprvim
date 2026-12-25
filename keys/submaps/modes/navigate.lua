@@ -28,8 +28,9 @@ local waiting = {}
 ---@param n    integer|nil  defaults to 1
 local function send_queued(mods, key, n)
   local win = hl.get_active_window()
+  if not win then return end
   -- By address, because the focus can move before the timer runs.
-  local target = win and ("address:" .. win.address)
+  local target = "address:" .. win.address
   waiting[#waiting + 1] = function()
     for _ = 1, n or 1 do
       Hypr.send(mods, key, target)
@@ -136,8 +137,9 @@ local select_item = cc(function()
   Submap.enter("NAV-SELECT")
 end)
 
----Extend the selection from the item under the cursor. Shift+motion extends from the app's anchor, which Ctrl+motion and
----some clicks leave behind on another item. Ctrl+Space brings it to the cursor, and twice leaves the selection as it was.
+---Extend the selection from the item under the cursor. Shift+motion extends from the app's anchor. In Thunar's detailed
+---view Ctrl+motion and some clicks leave it behind on another item, and Ctrl+Space brings it to the cursor; twice leaves
+---the selection as it was. In its icon and compact views Ctrl+motion moves the anchor and Ctrl+Space doesn't.
 local select_range = cc(function()
   if App.is_navigate() then send_queued("CTRL", "Space", 2) end
   Submap.enter("NAV-VISUAL")
