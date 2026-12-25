@@ -189,11 +189,13 @@ end
 --- @param name string|nil  event payload ("" = reset)
 function Submap.sync(name)
   if name == nil or name == "" or name == "reset" then return end
-  if name == Submap.current then return end
   local is_stale = name ~= hl.get_current_submap()
   if is_stale then return end
-  Submap.previous = Submap.current
-  Submap.current = name
+  if name ~= Submap.current then
+    Submap.previous = Submap.current
+    Submap.current = name
+  end
+  -- Also for the tracked mode: after a raw reset it is still tracked, and the focus can have moved to another app.
   Submap.refit()
 end
 
