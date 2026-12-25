@@ -91,8 +91,8 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 | `ESC`               | Goes to the app, e.g. to close a menu              |
 
 - That is for apps set to `navigate`. If you entered NAVIGATE by hand in another app, `h` and `l` are the left and right arrow keys and `SPACE` is a plain space, for menus and checkboxes
-- `SPACE` starts a selection that stays while you move: go to the next item with `hjkl` or an arrow key and press `SPACE` again. `y`, `x`, `d` or `ESC` ends it. In a grid, down is the row below
-- In a folder you just opened, nothing is selected yet. The first `SPACE` may then only show the cursor
+- `SPACE` starts a selection that stays while you move: go to the next item with `hjkl` or an arrow key and press `SPACE` again. `y`, `x`, `d` or `ESC` ends it, and so does moving the focus to another window. In a grid, down is the row below
+- After `p` the pasted files are selected, and `SPACE` keeps them. To start a new selection, move first
 - `y`, `x`, `p` and `d` are single presses, unlike `yy` and `dd` in NORMAL
 - `ESC` after `v` or `SPACE` ends the selecting but keeps the files selected, so `d` still acts on all of them; the next motion clears the selection
 - After `r` or `/`, type as usual and press `ESC` to return to NAVIGATE

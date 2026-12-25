@@ -44,6 +44,11 @@ end
 ---@type string|nil
 local toggling_in = nil
 
+---Window and title when `l` or Return went out. Another title in the same window means that a folder was opened, where
+---the app has no cursor yet.
+---@type { address: string, title: string }|nil
+local opened_from = nil
+
 ---@return string|nil
 local function focused_address()
   local win = hl.get_active_window()
@@ -61,6 +66,7 @@ local function move(mods, key, send_now)
   return function()
     local n = vim.count.get()
     if mods ~= "CTRL" then toggling_in = nil end
+    opened_from = nil
     if mods ~= "" or n > 1 or #waiting > 0 then return send_queued(mods, key, n) end
     if send_now then return send_now() end
     Hypr.send(mods, key)
@@ -82,30 +88,49 @@ end
 
 local paste_files = cc(function()
   toggling_in = nil -- the app selects the pasted files
+  opened_from = nil
   send_queued("CTRL", "V")
   navigate()
 end)
 
 local trash_files = cc(function()
+  toggling_in = nil -- the app selects the next file
   send_queued("", "Delete")
   navigate()
 end)
 
 local parent_folder = cc(function()
   toggling_in = nil
+  opened_from = nil
   send_queued("ALT", "Up")
 end)
 
 ---Queued like the file keys: once per press, and never before an earlier motion.
 local open_item = cc(function()
   toggling_in = nil
+  local win = hl.get_active_window()
+  opened_from = win and { address = win.address, title = win.title }
   send_queued("", "Return")
 end)
+
+---Whether the focused window shows a folder that was just opened and not touched since.
+---@return boolean
+local function is_in_opened_folder()
+  local win = hl.get_active_window()
+  return win ~= nil and opened_from ~= nil and opened_from.address == win.address and opened_from.title ~= win.title
+end
 
 ---Toggle the item under the cursor and move on, keeping the rest of the selection.
 local select_item = cc(function()
   local address = focused_address()
-  if toggling_in == address then send_queued("CTRL", "Space") end
+  local needs_cursor = is_in_opened_folder()
+  opened_from = nil
+  if needs_cursor then
+    -- Down alone puts a missing cursor on the first or the second item, depending on the view.
+    send_queued("CTRL", "Down")
+    send_queued("CTRL", "Up")
+  end
+  if needs_cursor or toggling_in == address then send_queued("CTRL", "Space") end
   send_queued("CTRL", "Down")
   toggling_in = address
   Submap.enter("NAV-SELECT")
@@ -205,11 +230,13 @@ end
 ---@param name   string
 ---@param parent string  submap to return to
 ---@param mods   string
-local function define_goto(name, parent, mods)
+---@param on_other_window string|nil
+local function define_goto(name, parent, mods, on_other_window)
   Submap.define({
     name = name,
     kind = "navigate",
     operator = true,
+    on_other_window = on_other_window,
     escape = parent,
     catchall = "stay",
     binds = {
@@ -245,7 +272,10 @@ Submap.define({
       toggling_in = nil
     end
   end,
-  on_exit = function() vim.count.clear() end,
+  on_exit = function(ctx)
+    vim.count.clear()
+    if ctx.to ~= "NAV-SELECT" then opened_from = nil end
+  end,
   binds = function()
     local rows = shared_rows("", "NAV-GOTO")
     -- stylua: ignore start
@@ -267,6 +297,8 @@ Submap.define({
       { "GRAVE",      mark("reset", function() vim.marks.enter_jump() end),    "+Marks then exit" },
       { "SHIFT + SEMICOLON", cc(vim.command.prompt),      "Command mode (:)" },
       { "ESCAPE",            escape,                      "Escape"           },
+      -- A click puts the cursor somewhere, so the first Space must not look for the first item.
+      { "mouse:272", function() opened_from = nil end, nil, { ignore_mods = true, non_consuming = true, transparent = true } },
     }
     -- stylua: ignore end
     for _, row in ipairs(own_rows) do
@@ -282,7 +314,7 @@ define_goto("NAV-GOTO", "NAVIGATE", "")
 -- NAV-VISUAL and NAV-SELECT
 -- ---------------------------------------------------------------------------
 
----Define a mode that keeps a selection while moving. A file key or Escape ends it.
+---Define a mode that keeps a selection while moving. A file key, Escape or another window getting the focus ends it.
 ---@param name string
 ---@param mods string  modifier that keeps the selection
 ---@param own_rows table[]
@@ -292,6 +324,8 @@ local function define_selecting(name, mods, own_rows)
     name = name,
     kind = "navigate",
     sticky = true,
+    -- Another window has its own selection, which a file key would then act on.
+    on_other_window = "NAVIGATE",
     escape = "NAVIGATE",
     catchall = "stay",
     on_enter = function() vim.count.clear() end,
@@ -305,7 +339,7 @@ local function define_selecting(name, mods, own_rows)
       return rows
     end,
   }).setup()
-  define_goto(goto_submap, name, mods)
+  define_goto(goto_submap, name, mods, "NAVIGATE")
 end
 
 define_selecting("NAV-VISUAL", "SHIFT", { { "v", navigate, "Stop selecting" }, { "SPACE", wk.toggle } })
