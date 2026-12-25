@@ -104,7 +104,7 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 
 While a launcher or popup has the keyboard, HyprVim steps aside in every mode: each key reaches the launcher and nothing happens in the window behind it. When it closes, the mode comes back with its count and selection. A mouse click in the meantime ends a `SPACE` or `v` selection, as it does without a launcher. If another window has the focus by then, you get the mode that suits that window. This needs Hyprland 0.57 or newer.
 
-- `SUPER + V` pressed in the launcher leaves the waiting mode, so it does not come back
+- `SUPER + V` pressed in the launcher leaves the waiting mode, so it does not come back. With no mode on, it starts one that waits until the launcher closes
 - A bar or panel that is only visible changes nothing
 
 Some popups share the keyboard with the window behind them, and Hyprland does not say which of the two has it. HyprVim assumes the popup has it from when it opens, or from a key pressed with the pointer over it, until it closes or a window gets the focus. A popup that opened without the keyboard, as on hover, and can take it later counts from the next key. That guess can be wrong in these cases:
