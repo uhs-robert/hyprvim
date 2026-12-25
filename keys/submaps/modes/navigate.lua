@@ -185,16 +185,27 @@ end
 
 -- A click can change the tab, the folder or the selection without HyprVim seeing it, so it ends any selecting. The wheel
 -- changes none of them.
-local click_row = {
-  { "mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse:277", "mouse:278", "mouse:279" },
-  function()
-    toggling_in = nil
-    opened_from = nil
-    navigate()
-  end,
-  nil,
-  { ignore_mods = true, non_consuming = true, transparent = true },
-}
+local function end_selecting()
+  toggling_in = nil
+  opened_from = nil
+  navigate()
+end
+
+local BUTTONS =
+  { "mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse:277", "mouse:278", "mouse:279" }
+
+---@return HL.BindOptions
+local function click_opts() return { ignore_mods = true, non_consuming = true, transparent = true } end
+
+local click_row = { BUTTONS, end_selecting, nil, click_opts() }
+
+-- While a launcher or popup has the keyboard the modes' own binds are off, but a click still reaches the window. A click
+-- in the popup ends the selecting as well: which of the two got it is not known.
+if Bind.is_hyprland_57 then
+  Bind.key(BUTTONS, function()
+    if Submap.is_waiting() and Submap.kind(Submap.active()) == "navigate" then end_selecting() end
+  end, nil, click_opts())
+end
 
 ---@param after string  submap to enter once the mark is set or jumped to
 ---@param enter fun()
