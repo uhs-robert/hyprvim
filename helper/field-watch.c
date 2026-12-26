@@ -1,8 +1,9 @@
 /* field-watch: tells HyprVim when a text field gains or loses the focus.
  *
- * Usage: field-watch <owner_file> <token> <run>
+ * Usage: field-watch <owner_file> <token> <run> <supervisor_pid>
  *   owner_file: names the token of the HyprVim that wants reports; field-watch ends when it names another or is gone
  *   token, run: sent back with every report, so that HyprVim can drop one from an older helper
+ *   supervisor_pid: the process that started this one and reports its crash
  *
  * It registers as the input method of the compositor in WAYLAND_DISPLAY, because only an input method is told about text
  * fields. The compositor then also sends the text around the caret that the app shares, which can be a password, and
@@ -37,6 +38,8 @@ enum exit_status {
 
 /* Moving from one field to the next is reported as a loss and then a gain. */
 #define LOST_HOLD_MS 50
+
+#define SHUTDOWN_LIMIT_S 5
 
 struct watcher {
   const char *owner_file, *token, *run;
@@ -208,8 +211,8 @@ static enum exit_status watch(struct watcher *watcher, struct wl_display *displa
 }
 
 int main(int argc, char **argv) {
-  if (argc != 4) {
-    fprintf(stderr, "usage: field-watch <owner_file> <token> <run>\n");
+  if (argc != 5) {
+    fprintf(stderr, "usage: field-watch <owner_file> <token> <run> <supervisor_pid>\n");
     return EXIT_FAILED;
   }
   struct watcher watcher = {.owner_file = argv[1], .token = argv[2], .run = argv[3]};
@@ -230,6 +233,8 @@ int main(int argc, char **argv) {
   int signals = signalfd(-1, &handled_signals, SFD_CLOEXEC);
   /* Without its supervisor nobody would tell HyprVim about a crash. */
   prctl(PR_SET_PDEATHSIG, SIGTERM);
+  bool has_supervisor_ended = getppid() != (pid_t)atol(argv[4]);
+  if (has_supervisor_ended) return EXIT_NOT_WANTED;
 
   int owner_events = inotify_init1(IN_CLOEXEC);
   if (signals < 0 || owner_events < 0) return EXIT_FAILED;
@@ -258,7 +263,9 @@ int main(int argc, char **argv) {
     watcher.has_field = false;
     if (watcher.reported_field && start_report(&watcher)) finish_report(&watcher, 0);
   }
-  /* The next helper starts as soon as this one is gone, and must find the slot free. */
+  /* The next helper starts as soon as this one is gone, and must find the slot free. A Hyprland that does not answer must
+   * not keep it waiting: SIGALRM then ends this process, and the closed connection frees the slot. */
+  alarm(SHUTDOWN_LIMIT_S);
   zwp_input_method_v2_destroy(input_method);
   wl_display_roundtrip(display);
   wl_display_disconnect(display);
