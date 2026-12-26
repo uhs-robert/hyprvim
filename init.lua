@@ -61,7 +61,7 @@ API.setup = function(overrides)
   -- Keep Submap.current/previous truthful for transitions dispatched outside Submap.enter
   -- (async editor/replace callbacks via hyprctl).
   hl.on("keybinds.submap", require("hyprvim.lib.submap").sync)
-  hl.on("window.active", Vim.focus.on_window_active)
+  Vim.focus.start()
   Vim.layers.start()
 
   return public_api(cfg, Vim)

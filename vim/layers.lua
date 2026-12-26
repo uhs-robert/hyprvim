@@ -7,6 +7,7 @@
 
 local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local Bind = require("hyprvim.lib.bind") ---@class HyprVimBindLib
+local Focus = require("hyprvim.vim.focus") ---@class VimFocus
 
 --- @class VimLayers
 local Layers = {}
@@ -101,12 +102,9 @@ local function on_key(_keycode, _time_ms, state)
   hand_over_keys({ is_key_press = true })
 end
 
----A reload starts a new Lua state but keeps the live submap. Behind an exclusive layer the held mode goes live for it,
----and `config.reloaded` holds it again. An on-demand layer can't be recognized afterwards, so there the mode ends.
+---A reload turns HyprVim off, see `Focus.start`. The new Lua state can't see a waiting mode, so that one ends here.
 local function on_unload()
-  for _, layer in ipairs(hl.get_layers()) do
-    if layer.mapped and layer.keyboard_interactivity == EXCLUSIVE then return Submap.release() end
-  end
+  if Submap.is_waiting() then Focus.leave_vim() end
 end
 
 ---Register after the focus handler, so that a held mode is fitted to the new window before it goes live.
