@@ -62,6 +62,7 @@ API.setup = function(overrides)
   -- (async editor/replace callbacks via hyprctl).
   hl.on("keybinds.submap", require("hyprvim.lib.submap").sync)
   Vim.focus.start()
+  Vim.field.start()
   Vim.layers.start()
 
   return public_api(cfg, Vim)

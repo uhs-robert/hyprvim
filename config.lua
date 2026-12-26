@@ -84,6 +84,7 @@ local XCC = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.con
 --- @field notifications? HyprVimNotifications
 --- @field updates? HyprVimUpdates
 --- @field enable_debug? boolean  true: write verbose diagnostic logs to the systemd journal (`journalctl -t hyprvim`)
+--- @field auto_insert? boolean  true: run a helper that notices when a text field gets the focus; needs a C compiler on git installs, and no other input method such as fcitx or ibus can run (default false)
 --- @field max_count? integer     Maximum count digit accumulator; counts above this are silently clamped (default 1000)
 --- @field which_key? HyprVimWhichKey
 --- @field prompt? HyprVimPrompt
@@ -166,6 +167,7 @@ Config.defaults = {
   updates = {
     channel = "stable",
   },
+  auto_insert  = false,
   enable_debug = false,
   max_count    = 1000,
 }
