@@ -67,11 +67,7 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 | `T`       | Go to next tab (gt)                                       |
 | `G`       | Go to document start (gg)                                 |
 | `SHIFT+G` | Go to document end (G)                                    |
-| `H`       | Show keybindings help (gh)                                |
 | `M`       | Show marks list (gm)                                      |
-| `S`       | Surround text with character(s) (gs)                      |
-| `N`       | Edit selected text in Vim/Nvim, start in NORMAL mode (gn) |
-| `I`       | Edit selected text in Vim/Nvim, start in INSERT mode (gi) |
 
 ## 🔢 Counts
 
@@ -80,8 +76,6 @@ Type numbers before motions/operators to repeat them:
 - `5j` - Move down 5 lines
 - `3dw` - Delete 3 words
 - `10w` - Move forward 10 words
-- `2dd` - Delete 2 lines
-- `4yy` - Yank 4 lines
 
 ## ✂️ Operators
 
@@ -111,9 +105,9 @@ Type numbers before motions/operators to repeat them:
 
 ### Operator + Motion
 
-- `D` - Delete with motion (`dw`, `dd`, `diw`)
-- `C` - Change with motion (`cw`, `cc`, `ciw`)
-- `Y` - Yank with motion (`yw`, `yy`, `yiw`)
+- `d` - Delete with motion (`dw`, `dd`, `diw`)
+- `c` - Change with motion (`cw`, `cc`, `ciw`)
+- `y` - Yank with motion (`yw`, `yy`, `yiw`)
 
 ### Text Objects
 
@@ -137,8 +131,6 @@ ciw         - Change inner word (delete and enter insert)
 caw         - Change around word
 yy          - Yank (copy) line
 yiw         - Yank inner word
-gs{         - Surround highlighted word in character(s) (e.g., {word})
-gs<div>     - Surround highlighted word in html/xml (.e.g, <div>word</div>)
 ```
 
 ## 📄 Common Edit Actions
@@ -155,16 +147,16 @@ gs<div>     - Surround highlighted word in html/xml (.e.g, <div>word</div>)
 
 ### Replace
 
-- `R` - Replace character (r<char>)
+- `r` - Replace character (r<char>)
 - `SHIFT+R` - Replace forward (R)
 
 #### Replace Operations
 
-| Key        | Description                                             |
-| ---------- | ------------------------------------------------------- |
-| `r<char>`  | Replace character under cursor instantly (no prompt)    |
-| `5r<char>` | Replace 5 characters with same character (prompts once) |
-| `R`        | Replace forward with string (prompts for text)          |
+| Key        | Description                                          |
+| ---------- | ---------------------------------------------------- |
+| `r<char>`  | Replace character under cursor instantly (no prompt) |
+| `5r<char>` | Replace 5 characters with the same character         |
+| `R`        | Replace forward with string (prompts for text)       |
 
 #### Replace Examples
 
@@ -180,37 +172,6 @@ R → "hello"     - Replace next 5 characters with "hello"
 | -------------- | ----------------- |
 | `SHIFT+PERIOD` | Indent line (>)   |
 | `SHIFT+COMMA`  | Unindent line (<) |
-
-## 🔁 Surround
-
-Wrap text with character pairs from normal or visual mode.
-
-| Key  | Description                        |
-| ---- | ---------------------------------- |
-| `gs` | Surround word (normal/visual mode) |
-
-### Surround Operations
-
-The surround feature supports:
-
-- **Single characters**: Automatically pairs brackets `( ) { } [ ] < >`
-- **Multi-character**: Supports spacing like `{ text }`
-- **HTML/XML tags**: Auto-closes tags like `<div>text</div>`
-- **Custom text**: Any character sequence
-
-### Surround Examples
-
-```text
-gs → (           - Surround word with (word)
-gs → {           - Surround word with {word}
-gs → { ␣         - Surround word with { word }
-gs → <div>       - Surround word with <div>word</div>
-gs → **          - Surround word with **word**
-
-Visual mode:
-viwgs → "         - Select word, surround with "word"
-vjjgs → <p>       - Select 3 lines, surround with <p>lines</p>
-```
 
 ## 🔍 Find
 
@@ -236,12 +197,12 @@ vjjgs → <p>       - Select 3 lines, surround with <p>lines</p>
 
 ## 🚪 Exiting
 
-| Key                 | Description                                           |
-| ------------------- | ----------------------------------------------------- |
-| `ESC`               | Return to NORMAL or NAVIGATE mode from any mode       |
-| `leader + activate` | Enter NORMAL mode or exit HyprVim, depending on state |
-| `leader + navigate` | Enter NAVIGATE mode, from Hyprland or from NORMAL     |
-| `leader + exit`     | Exit Vim mode entirely (back to Hyprland)             |
+| Key                 | Description                                                      |
+| ------------------- | ---------------------------------------------------------------- |
+| `ESC`               | Return to NORMAL or NAVIGATE mode from any mode                  |
+| `leader + activate` | Enter NORMAL mode (NAVIGATE in a file explorer), or exit HyprVim |
+| `leader + navigate` | Enter NAVIGATE mode, from Hyprland or from NORMAL                |
+| `leader + exit`     | Exit Vim mode entirely (back to Hyprland)                        |
 
 The default chords are `SUPER + V`, `SUPER + SHIFT + V` and `SUPER + ESCAPE`. In NORMAL and NAVIGATE mode `ESC` goes to the app.
 
