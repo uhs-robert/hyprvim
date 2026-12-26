@@ -331,7 +331,7 @@ require("lua/plugins/hyprvim").setup({
     editor = "nvim",                              -- `vim` or `nvim`
   },
   apps = {                      -- By exact window class; other apps are { use = "manual", mode = "normal" }
-    ["thunar"] = { use = "manual", mode = "navigate" },
+    ["thunar"] = { use = "manual", mode = "navigate" },     -- add start = "focus" to start NAVIGATE by itself
     -- the same for Nautilus, Nemo, Dolphin and PCManFM-Qt
     -- firefox = "off",         -- HyprVim never takes keys here, e.g. with a Vim extension
   },

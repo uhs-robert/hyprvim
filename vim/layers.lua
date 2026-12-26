@@ -70,7 +70,10 @@ local function hand_over_keys(opts)
     end
   end
   if has_keys then return Submap.hold() end
+  if not Submap.is_held() then return end
   Submap.release()
+  -- The last window can have closed behind the layer, and then no focus event follows.
+  Focus.check_for_no_window()
 end
 
 ---@param layer HL.LayerSurface

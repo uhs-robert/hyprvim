@@ -441,6 +441,7 @@ local arg_commands = {
   -- returns true so the prompt does not restore the mode it was opened from
   submap         = function(a)
     if ENTERABLE_MODES[a] then
+      require("hyprvim.lib.submap").started_by_focus = false
       Hypr.switch_mode(a)
       return true
     end

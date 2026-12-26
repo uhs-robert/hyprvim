@@ -50,6 +50,7 @@ require("lua/plugins/hyprvim").setup({
 - `use = "manual"` (default) enters a mode when you press the shortcut
 - `use = "off"` never takes keys in the app: the shortcuts go to the app, and moving the focus to it exits HyprVim. Your own binds that call HyprVim, such as a mark jump, still work. `firefox = "off"` is short for `firefox = { use = "off" }`
 - `mode = "normal"` (default) or `mode = "navigate"` is the mode that suits the app, see [Navigate Mode](03_Modes.md#-navigate-mode)
+- `start = "shortcut"` (default) waits for the shortcut. `start = "focus"` also starts the mode when a window of the app gets the focus, and works only with `mode = "navigate"`, e.g. `thunar = { mode = "navigate", start = "focus" }`. See [Starting NAVIGATE with the focus](03_Modes.md#starting-navigate-with-the-focus) before you turn it on
 
 Thunar, Nautilus, Nemo, Dolphin and PCManFM-Qt are set to `navigate` out of the box. An unknown value shows a warning and is ignored.
 

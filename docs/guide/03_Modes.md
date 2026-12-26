@@ -61,6 +61,24 @@ NAVIGATE is for file explorers, menus and dropdowns. It has its own keys, becaus
 
 The mode follows the focus. Move from a text app to a file explorer and NORMAL becomes NAVIGATE; move back and it becomes NORMAL again. A NAVIGATE you entered by hand stays between text apps, and INSERT always stays INSERT.
 
+### Starting NAVIGATE with the focus
+
+An app set to [`start = "focus"`](01_Configuration.md#apps) starts NAVIGATE by itself when one of its windows gets the focus:
+
+```lua
+require("lua/plugins/hyprvim").setup({
+  apps = { thunar = { mode = "navigate", start = "focus" } },
+})
+```
+
+- HyprVim turns off again, also from INSERT, when the focus moves to an app without the setting or to an empty workspace. A mode you started with a shortcut follows the focus as described above instead
+- After you exit with `SUPER + V`, it stays off in the app's dialogs and other windows. It starts again once another app, or an empty workspace, had the focus in between. Launchers and popups do not count
+- If you get to the app from a submap of your own, such as one for moving between windows, NAVIGATE starts when that submap ends
+- Text fields and dialogs of the app start in NAVIGATE too, because HyprVim cannot tell that you are about to type. Press `i` first, or a name typed in the path bar runs as commands
+- While a mode is on, only your Hyprland binds with `submap_universal` work. Add that flag to the binds you want in the app, such as the one that opens your launcher
+- After NAVIGATE has started by itself, a bind of your own that uses `hl.dsp.submap("NORMAL")` does nothing in an app without the setting, until you start a mode with `SUPER + V`, `SUPER + SHIFT + V` or `:submap`. HyprVim cannot tell such a bind from a prompt or editor of the ended session that returns late
+- After a config reload HyprVim is off, and stays off in the app that has the focus until you leave it and come back
+
 ### In NAVIGATE Mode
 
 | Key                 | Description                                        |
@@ -90,7 +108,7 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 
 - That is for apps set to `navigate`. If you entered NAVIGATE by hand in another app, `h` and `l` are the left and right arrow keys and `SPACE` is a plain space, for menus and checkboxes
 - NAVIGATE presses the explorer's own shortcuts, so keep their defaults: `Alt+Up` (parent folder), `Return` (open), `F2` (rename), `Ctrl+F` (search), `Delete` (trash), `Ctrl+C`/`X`/`V`, and `Ctrl+Space` with `Ctrl+Up`/`Down` (select one by one). If you remapped one in your explorer, that key does nothing or does something else
-- `SPACE` starts a selection that stays while you move: go to the next item with `hjkl` or an arrow key and press `SPACE` again. `y`, `x`, `p`, `d` or `ESC` ends it, and so does a mouse click or moving the focus to another window; `v` ends the same way. In a grid, down is the row below
+- `SPACE` starts a selection that stays while you move: go to the next item with `hjkl` or an arrow key and press `SPACE` again. `y`, `x`, `p`, `d` or `ESC` ends it, and so does a mouse click or moving the focus to another window; `v` ends the same way. If HyprVim was off in the meantime, the first `SPACE` after you return only moves down. In a grid, down is the row below
 - While selecting, the submap is `NAV-SELECT` (`SPACE`) or `NAV-VISUAL` (`v`). There `h` and `l` move left and right, `BACKSPACE` returns to NAVIGATE like `ESC`, and `RETURN`, `-`, `r`, `/`, `i`, `:`, `TAB`, `SHIFT+TAB` and the mark keys (`m`, `'`, `` ` ``) do nothing
 - After `p` the pasted files are selected, and `SPACE` keeps them. To start a new selection, move first
 - `y`, `x`, `p` and `d` act on the first press, so pressing `d` twice can trash two files
