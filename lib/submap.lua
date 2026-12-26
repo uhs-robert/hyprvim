@@ -10,6 +10,10 @@ local Submap = {
   current = "reset",
   --- @type string|nil
   previous = nil,
+  --- Whether the focus started the last session, not the user. Only the user's shortcuts clear it: it outlives the
+  --- session, so that a timer or prompt left over from it can't turn a mode on in an app that starts none.
+  --- @type boolean
+  started_by_focus = false,
 }
 
 --- @class SubmapContext
@@ -120,13 +124,49 @@ function Submap.is_waiting() return waiting ~= nil end
 ---@return string
 function Submap.active() return waiting or hl.get_current_submap() end
 
+---Whether a prompt has the keys and brings the tracked mode back when it is done.
+local is_suspended = false
+
+---Whether no mode is on, waiting or suspended, and no submap of the user's own is live.
+---@return boolean
+function Submap.is_idle()
+  local active = Submap.active()
+  return (active == "" or active == "reset") and not is_suspended
+end
+
+---Whether the tracked picker, or the one that led to it, was opened with no mode on. It then belongs to no session.
+local is_lone_picker = false
+
+---@param name string
+local function track(name)
+  is_lone_picker = Submap.kind(name) == "picker" and (Submap.current == "reset" or is_lone_picker)
+  Submap.previous = Submap.current
+  Submap.current = name
+end
+
+---Whether a mode that the focus started has no place in the app.
+---@param app HyprVimAppPolicy|nil
+---@return boolean
+local function is_refused(app)
+  if not Submap.started_by_focus then return false end
+  -- An exclusive layer can take the focus from every window. The one that gets it afterwards decides.
+  if not app then return not is_held end
+  return app.start ~= "focus"
+end
+
+---Whether the active mode has to end because the focus started it and has moved on.
+---@return boolean
+function Submap.is_out_of_place() return not is_lone_picker and is_refused(App.focused()) end
+
 --- The mode that suits the focused app in place of the named one.
 --- @param name string  a registered submap
---- @return string|nil  nil when the app is `off` and refuses the mode
+--- @return string|nil  nil when the app refuses the mode
 local function fit(name)
   local kind = Submap.kind(name)
   local app = App.focused()
-  if kind == "picker" or not app then return name end
+  if kind == "picker" then return name end
+  if is_refused(app) then return nil end
+  if not app then return name end
   if app.use == "off" then return nil end
   if app.mode == "navigate" and kind == "text" then return "NAVIGATE" end
   if app.mode == "normal" and kind == "navigate" and fitted_to == "navigate" then return "NORMAL" end
@@ -142,7 +182,8 @@ local function remember_fit(name)
 end
 
 --- Activate a named submap, or the one that suits the focused app, firing exit/enter hooks.
---- An app set to `off` refuses every mode but the pickers, which ends vim mode.
+--- An app set to `off` refuses every mode but the pickers, which ends vim mode. So does an app that starts no mode on
+--- focus, after a session that the focus started.
 --- Re-entering the current submap only re-dispatches (no hooks, no state change).
 --- @param name string
 --- @param opts? { by_hand?: boolean }  by_hand: NAVIGATE asked for outright, so it stays in an app that suits NORMAL
@@ -158,6 +199,7 @@ function Submap.enter(name, opts)
     return
   end
   name = fitting
+  is_suspended = false
   remember_fit(name)
   local next_spec = Submap.registry[name]
 
@@ -169,8 +211,7 @@ function Submap.enter(name, opts)
   local prev_name = Submap.current
   fire_exit(Submap.registry[prev_name], prev_name, name)
 
-  Submap.previous = prev_name
-  Submap.current = name
+  track(name)
 
   go_live(name)
 
@@ -181,15 +222,16 @@ end
 ---@param opts? { is_temporary?: boolean }  if is_temporary, only dispatch to Hyprland without updating state
 function Submap.reset(opts)
   if opts and opts.is_temporary then
+    is_suspended = Submap.registry[Submap.current] ~= nil
     go_live("reset")
     return
   end
   local prev_name = Submap.current
   fire_exit(Submap.registry[prev_name], prev_name, "reset")
 
-  Submap.previous = prev_name
-  Submap.current = "reset"
+  track("reset")
   fitted_to = nil
+  is_suspended = false
 
   go_live("reset")
 end
@@ -245,14 +287,15 @@ function Submap.sync(name)
   end
   local is_stale = name ~= hl.get_current_submap()
   if is_stale then return end
-  if name ~= Submap.current then
-    Submap.previous = Submap.current
-    Submap.current = name
-  end
+  is_suspended = false
+  local is_tracked = name == Submap.current
+  if not is_tracked then track(name) end
   if is_held and Submap.registry[name] then
     waiting = name
     hl.dispatch(hl.dsp.submap("reset"))
   end
+  -- A closing layer brings the tracked mode back just before a window has the focus again.
+  if is_tracked and not App.focused() then return end
   -- Also for the tracked mode: after a raw reset it is still tracked, and the focus can have moved to another app.
   Submap.refit()
 end

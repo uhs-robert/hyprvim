@@ -19,8 +19,10 @@ local function unless_off(action)
 end
 
 local enter_vim = unless_off(function()
+  local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
   require("hyprvim.vim").count.clear()
-  require("hyprvim.lib.submap").enter("NORMAL")
+  Submap.started_by_focus = false
+  Submap.enter("NORMAL")
 end)
 
 -- Global Activation: Enters NORMAL mode, or NAVIGATE in an app set to it.

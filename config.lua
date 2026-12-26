@@ -28,7 +28,8 @@ local XCC = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.con
 --- @field pre?  string  Extra word inserted before class flag (e.g. "start" for wezterm)
 
 --- @alias HyprVimAppUse "off"|"manual"  "off": HyprVim never takes keys in the app; "manual": the shortcut enters a mode
---- @alias HyprVimAppEntry HyprVimAppUse|{ use?: HyprVimAppUse, mode?: "normal"|"navigate" }
+--- @alias HyprVimAppStart "shortcut"|"focus"  "focus": the mode also starts when a window of the app gets the focus; only with mode "navigate"
+--- @alias HyprVimAppEntry HyprVimAppUse|{ use?: HyprVimAppUse, mode?: "normal"|"navigate", start?: HyprVimAppStart }
 
 --- @class HyprVimApplications
 --- @field terminal?     "kitty"|"ghostty"|"alacritty"|"wezterm"|"foot"|"footclient"|"xterm"|string  Terminal used for prompts, the help viewer, and open-editor feature; built-in flag mappings exist for the listed values, add an entry to `term_flags` for others
@@ -79,7 +80,7 @@ local XCC = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.con
 --- @class HyprVimConfig
 --- @field keys? HyprVimKeys
 --- @field applications? HyprVimApplications
---- @field apps? table<string, HyprVimAppEntry>  Per-app setting by exact window class; an app without an entry is `{ use = "manual", mode = "normal" }`
+--- @field apps? table<string, HyprVimAppEntry>  Per-app setting by exact window class; an app without an entry is `{ use = "manual", mode = "normal", start = "shortcut" }`
 --- @field notifications? HyprVimNotifications
 --- @field updates? HyprVimUpdates
 --- @field enable_debug? boolean  true: write verbose diagnostic logs to the systemd journal (`journalctl -t hyprvim`)

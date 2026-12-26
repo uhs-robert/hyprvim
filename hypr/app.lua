@@ -7,23 +7,26 @@ local App = {}
 --- @class HyprVimAppPolicy
 --- @field use  "off"|"manual"
 --- @field mode "normal"|"navigate"
+--- @field start "shortcut"|"focus"  what turns the mode on; "focus" only with mode "navigate"
 
 ---@type HyprVimAppPolicy
-local DEFAULT_POLICY = { use = "manual", mode = "normal" }
+local DEFAULT_POLICY = { use = "manual", mode = "normal", start = "shortcut" }
 
 local KNOWN_VALUES = {
   use = { off = true, manual = true },
   mode = { normal = true, navigate = true },
+  start = { shortcut = true, focus = true },
 }
 
 ---@type table<string, HyprVimAppPolicy>
 local policies = {}
 
 ---Turn one `apps` entry into a policy; a value it does not know keeps the built-in one for the class.
+---NORMAL is not started by the focus: letters typed right after a window switch would run as commands on the text.
 ---@param class string
 ---@param entry HyprVimAppEntry
 ---@param built_in HyprVimAppEntry|nil
----@param problems string[]  collects one line per unknown value
+---@param problems string[]  collects one line per value that is ignored
 ---@return HyprVimAppPolicy
 local function to_policy(class, entry, built_in, problems)
   local policy = {}
@@ -39,12 +42,18 @@ local function to_policy(class, entry, built_in, problems)
       problems[#problems + 1] = string.format("apps[%q]: unknown %s %q", class, tostring(field), tostring(value))
     end
   end
+  if policy.use == "off" then
+    policy.start = "shortcut"
+  elseif policy.start == "focus" and policy.mode ~= "navigate" then
+    policy.start = "shortcut"
+    problems[#problems + 1] = string.format('apps[%q]: start "focus" needs mode "navigate"', class)
+  end
   return policy
 end
 
 ---Read `config.apps`. Called once at startup.
 ---@param Config HyprVimConfigModule
----@return string[] problems  one line per unknown value
+---@return string[] problems  one line per value that is ignored
 function App.init(Config)
   policies = {}
   local problems = {}
@@ -74,6 +83,13 @@ end
 function App.is_navigate()
   local policy = App.focused()
   return policy ~= nil and policy.mode == "navigate"
+end
+
+---Whether the focused app starts its mode when it gets the focus.
+---@return boolean
+function App.starts_on_focus()
+  local policy = App.focused()
+  return policy ~= nil and policy.start == "focus"
 end
 
 return App
