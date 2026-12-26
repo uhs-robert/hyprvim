@@ -20,7 +20,7 @@ function Focus.leave_vim()
 end
 
 ---Handler for `window.active`.
-function Focus.on_window_active()
+local function on_window_active()
   -- Asked for here because the event still names a closed window, whose address the next window can get.
   local win = hl.get_active_window()
   local address = win and win.address
@@ -36,6 +36,16 @@ function Focus.on_window_active()
   if App.is_off() then return Focus.leave_vim() end
   if spec.on_other_window then return Submap.enter(spec.on_other_window) end
   Submap.refit()
+end
+
+---Register the focus handler. Call once the submaps are defined.
+---A config reload keeps the live submap but loses what this module and the submap state know about it, so a mode could
+---stay on in a text app. HyprVim turns off instead, and the window that has the focus does not count as new.
+function Focus.start()
+  if Submap.registry[hl.get_current_submap()] then Focus.leave_vim() end
+  local win = hl.get_active_window()
+  focused_address = win and win.address
+  hl.on("window.active", on_window_active)
 end
 
 return Focus

@@ -228,7 +228,8 @@ end
 --- @return fun(sm: string)
 local function make_submap_handler(config, state_dir, spawn_render)
   state_dir = state_dir or ""
-  local last_sm, prev_sm = "", ""
+  -- A config reload keeps the live submap, and HyprVim then leaves it. Starting from "" would miss that change.
+  local last_sm, prev_sm = hl.get_current_submap(), ""
   local pending_timer, pending_target, stale_check_timer = nil, nil, nil
 
   local function write_current_submap(sm)
