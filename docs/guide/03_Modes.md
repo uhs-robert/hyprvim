@@ -84,7 +84,7 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 | `i`                 | INSERT mode                                        |
 | `TAB` / `SHIFT+TAB` | Next / previous part of the window                 |
 | `m`, `'`, `` ` ``   | [Marks](04_Advanced.md#-marks), as in NORMAL       |
-| `:`                 | [Command mode](#-command-mode)                     |
+| `:`                 | [Command mode](#️-command-mode)                     |
 | `?`                 | Toggle the [WhichKey](05_WhichKey.md) HUD          |
 | `ESC`               | Goes to the app, e.g. to close a menu              |
 
