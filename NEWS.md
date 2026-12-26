@@ -18,6 +18,7 @@
 - **One Escape in NORMAL is one Escape in the app**: the app got it twice, so a single press closed a submenu together with its parent menu.
 - **Exiting HyprVim keeps copied files**: entering and leaving NORMAL replaced files on the clipboard with their paths as text, so they could no longer be pasted in a file explorer.
 - **Ghostty, Alacritty, footclient and xterm count as terminals**: the built-in list had names that Ghostty and Alacritty windows never have, and lacked the other two, so NORMAL sent them GUI shortcuts for motions instead of raw Vim keys.
+- **A mark jump runs once** ([#39](https://github.com/uhs-robert/hyprvim/issues/39)): from the second jump in a session, the jump ran again for each earlier one and dropped you out of vim mode. Deleting a mark had the same problem.
 
 ## [v4.0.1](https://github.com/uhs-robert/hyprvim/releases/tag/v4.0.1) - 2026-09-22
 

@@ -9,8 +9,8 @@ local Utils = require("hyprvim.lib.utils") ---@class HyprVimUtils
 
 --- @class Marks
 --- @field enter_set    fun()  enter the SET-MARK submap
---- @field enter_jump   fun()  refresh MARKS submap binds then enter it
---- @field enter_delete fun()  refresh DELETE-MARK submap binds then enter it
+--- @field enter_jump   fun()  enter the MARKS submap
+--- @field enter_delete fun()  enter the DELETE-MARK submap
 local Marks = {}
 
 ---@return string  absolute path to the marks state file

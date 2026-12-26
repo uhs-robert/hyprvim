@@ -38,8 +38,7 @@ end
 -- If Hyprland gains per-submap unbind:
 --   - Remove build_mark_items entirely; MARKS/SET-MARK/DELETE-MARK fall through to
 --     Hyprctl.build_items like every other submap.
---   - In vim-marks.lua refresh callback, replace the no-op overwrite pattern with
---     hl.unbind calls for deleted mark keys so binds are cleanly removed.
+--   - In vim-marks.lua, bind only the marks that are set and unbind them when they are deleted.
 -- Track: https://github.com/hyprwm/Hyprland/discussions/15040
 --- @param sm string
 --- @return string|nil
