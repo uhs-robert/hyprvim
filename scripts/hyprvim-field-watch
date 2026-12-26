@@ -52,14 +52,13 @@ missing_tools() {
   command -v pkg-config >/dev/null 2>&1 && ! pkg-config --exists wayland-client && printf 'wayland-client '
 }
 
+# Compile the source in directory $1 to the file $2.
 compile() {
-  # A copy, because an update can replace the source meanwhile.
-  cp "$source_dir/field-watch.c" "$source_dir/input-method-unstable-v2.xml" "$1" &&
-    wayland-scanner client-header "$1/input-method-unstable-v2.xml" "$1/input-method-client.h" &&
+  wayland-scanner client-header "$1/input-method-unstable-v2.xml" "$1/input-method-client.h" &&
     wayland-scanner private-code "$1/input-method-unstable-v2.xml" "$1/input-method.c" &&
     cc -O2 -Wall -Wextra -o "$1/field-watch" "$1/field-watch.c" "$1/input-method.c" \
       $(pkg-config --cflags --libs wayland-client) &&
-    mv "$1/field-watch" "$(binary_for "$1")"
+    mv "$1/field-watch" "$2"
 }
 
 # Set $binary to the helper for the current source, or $build_problem.
@@ -73,20 +72,24 @@ ensure_built() {
   fi
   build_problem="Could not write to $build_dir."
   mkdir -p "$build_dir" && [ -w "$build_dir" ] || return
-  (
+  binary=$(
+    exec 8>"$build_dir/lock"
     flock 8
-    [ -x "$binary" ] && exit
     # Left by a build that was interrupted.
     rm -rf "$build_dir"/tmp.*
-    work_dir=$(mktemp -d "$build_dir/tmp.XXXXXX") || exit
-    compile "$work_dir"
+    snapshot=$(mktemp -d "$build_dir/tmp.XXXXXX") || exit
+    # An update can replace the source at any time, so from here on only the copy counts.
+    cp "$source_dir/field-watch.c" "$source_dir/input-method-unstable-v2.xml" "$snapshot" || exit
+    built=$(binary_for "$snapshot")
+    [ -x "$built" ] || compile "$snapshot" "$built" >&2
     status=$?
-    rm -rf "$work_dir"
+    rm -rf "$snapshot"
     [ $status -eq 0 ] || exit $status
     for old in "$build_dir"/field-watch-*; do
-      [ "$old" = "$binary" ] || rm -f "$old"
+      [ "$old" = "$built" ] || rm -f "$old"
     done
-  ) 8>"$build_dir/lock" && [ -x "$binary" ] && return
+    echo "$built"
+  ) && return
   build_problem="The compiler failed${instance_dir:+, see $instance_dir/build.log}."
   return 1
 }
