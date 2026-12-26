@@ -18,6 +18,7 @@ build_dir="$source_dir/build"
 # Exit status of the helper, see enum exit_status in field-watch.c
 NOT_WANTED=0
 SLOT_TAKEN=3
+HYPRCTL_TIMED_OUT=6
 
 MAX_QUICK_RESTARTS=3
 STABLE_AFTER_S=60
@@ -96,11 +97,19 @@ ensure_built() {
 
 is_owner() { [ "$(cat "$instance_dir/owner" 2>/dev/null)" = "$token" ]; }
 
-# Tell HyprVim that no helper watches any more. Fails when Hyprland is gone or does not answer.
+# Tell HyprVim that no helper watches any more. A frozen Hyprland gets it once it goes on. Fails when Hyprland is gone.
 report_gone() {
-  for _ in 1 2 3; do
-    is_owner || return
-    hyprctl eval "_hv_field_report('$token', $1, false)" >/dev/null 2>&1 && return
+  failures=0
+  while is_owner; do
+    hyprctl eval "_hv_field_report('$token', $1, false)" >/dev/null 2>&1
+    case $? in
+    0) return 0 ;;
+    "$HYPRCTL_TIMED_OUT") ;;
+    *)
+      failures=$((failures + 1))
+      [ "$failures" -lt 3 ] || return
+      ;;
+    esac
     sleep 1
   done
   return 1
@@ -129,20 +138,18 @@ supervise() {
     rm -f "$instance_dir/notified-build"
 
     started_at=$(date +%s)
-    "$binary" "$instance_dir/owner" "$token" "$run"
+    "$binary" "$instance_dir/owner" "$token" "$run" $$
     status=$?
-    case $status in
-    "$NOT_WANTED") return ;;
-    "$SLOT_TAKEN")
-      notify_once slot "auto_insert is off: another input method such as fcitx or ibus is running."
-      return
-      ;;
-    esac
+    [ "$status" -eq "$NOT_WANTED" ] && return
 
     # A report from the helper that just ended can still be on its way. The higher run number outranks it.
     run=$((run + 1))
     if ! report_gone "$run"; then
-      is_owner && log "Hyprland does not answer, so the helper stays off until a reload"
+      is_owner && log "could not reach Hyprland, so the helper stays off until a reload"
+      return
+    fi
+    if [ "$status" -eq "$SLOT_TAKEN" ]; then
+      notify_once slot "auto_insert is off: another input method such as fcitx or ibus is running."
       return
     fi
     [ $(($(date +%s) - started_at)) -ge "$STABLE_AFTER_S" ] && quick_restarts=0
