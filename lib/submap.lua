@@ -238,7 +238,11 @@ end
 --- State only: hooks fire only when the focused app needs another mode.
 --- @param name string|nil  event payload ("" = reset)
 function Submap.sync(name)
-  if name == nil or name == "" or name == "reset" then return end
+  if name == nil or name == "" or name == "reset" then
+    -- The user's own submaps end without `Submap.reset`. One of HyprVim's stays tracked: a prompt or layer brings it back.
+    if not Submap.registry[Submap.current] then Submap.current = "reset" end
+    return
+  end
   local is_stale = name ~= hl.get_current_submap()
   if is_stale then return end
   if name ~= Submap.current then
