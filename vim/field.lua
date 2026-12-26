@@ -3,6 +3,7 @@
 
 local Config = require("hyprvim.config") ---@class HyprVimConfigModule
 local Utils = require("hyprvim.lib.utils") ---@class HyprVimUtils
+local Bind = require("hyprvim.lib.bind") ---@class HyprVimBindLib
 local sh_escape = Utils.sh_escape
 
 --- @class VimField
@@ -31,6 +32,12 @@ local function on_report(from, run, has_focus)
   Field.has_focus = has_focus
 end
 
+---@param problem string
+local function warn(problem)
+  if not (Config.notifications.all or Config.notifications.warnings) then return end
+  hl.notification.create({ text = "HyprVim: " .. problem, icon = "warning", timeout = 15000 })
+end
+
 ---Stop the helper. It watches the owner file and ends when that no longer names it.
 local function stop_helper()
   token = nil
@@ -45,6 +52,10 @@ local function start_helper()
   token = string.format("%d-%d", os.time(), math.random(0, 2 ^ 31 - 1))
   os.execute("mkdir -p -m 700 " .. sh_escape(instance_dir))
   Utils.write_file(owner_file, token)
+  if Utils.read_file(owner_file) ~= token then
+    token = nil
+    return warn("auto_insert is off: could not write " .. owner_file)
+  end
   local script = sh_escape(Config.install_dir .. "/scripts/hyprvim-field-watch")
   -- Not os.execute: exec_cmd points the helper at the display of this Hyprland, also when it runs inside another one.
   hl.dispatch(hl.dsp.exec_cmd(script .. " run " .. sh_escape(instance_dir) .. " " .. token))
@@ -53,6 +64,8 @@ end
 ---Run the helper while `auto_insert` is on.
 function Field.start()
   if not Config.auto_insert then return end
+  -- Older versions have no `config.unload`, and without it a reload could not stop the helper.
+  if not Bind.is_hyprland_57 then return warn("auto_insert needs Hyprland 0.57 or newer") end
   _G._hv_field_report = on_report
   hl.on("hyprland.start", start_helper)
   -- Hyprland keeps this Lua state when the new config has a syntax error, so the helper has to come back here as well.
