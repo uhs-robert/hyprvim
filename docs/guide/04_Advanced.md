@@ -112,8 +112,8 @@ require("lua/plugins/hyprvim").setup({
 
 You can manually invoke this script (`scripts/vim-open-editor`) outside of HyprVim.
 
-- `--ask-ext` - Prompt for file extension (enables syntax highlighting)
-- `--keystroke-mode` - For terminals that don't accept clipboard paste
+- `--ext <ext>` - Set the file extension of the scratch file (enables syntax highlighting)
+- `--copy-selected` - Start with the currently selected text
 - `--insert-mode` - Start the editor in INSERT mode instead of NORMAL mode
 
 <!-- Page Nav -->

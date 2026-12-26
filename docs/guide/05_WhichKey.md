@@ -53,7 +53,7 @@ The important knobs are:
 
 ### Usage
 
-The HUD auto-shows when you enter a submap and hides when you leave it. Press `SPACE` to toggle it manually (not in INSERT or R-CHAR, where you are typing). In `NAVIGATE` and `NAV-SELECT`, where `SPACE` selects, press `?` instead.
+The HUD auto-shows when you enter a submap and hides when you leave it. Press `SPACE` to toggle it manually (not in INSERT or R-CHAR, where you are typing). In `NAVIGATE` and `NAV-SELECT`, where `SPACE` selects, and in `REGISTERS`, press `?` instead.
 
 HyprVim also binds `leader + SHIFT + SLASH` to toggle WhichKey when the feature is enabled.
 

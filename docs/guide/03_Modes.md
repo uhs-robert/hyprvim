@@ -91,7 +91,7 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 - That is for apps set to `navigate`. If you entered NAVIGATE by hand in another app, `h` and `l` are the left and right arrow keys and `SPACE` is a plain space, for menus and checkboxes
 - NAVIGATE presses the explorer's own shortcuts, so keep their defaults: `Alt+Up` (parent folder), `Return` (open), `F2` (rename), `Ctrl+F` (search), `Delete` (trash), `Ctrl+C`/`X`/`V`, and `Ctrl+Space` with `Ctrl+Up`/`Down` (select one by one). If you remapped one in your explorer, that key does nothing or does something else
 - `SPACE` starts a selection that stays while you move: go to the next item with `hjkl` or an arrow key and press `SPACE` again. `y`, `x`, `p`, `d` or `ESC` ends it, and so does a mouse click or moving the focus to another window; `v` ends the same way. In a grid, down is the row below
-- While selecting, the submap is `NAV-SELECT` (`SPACE`) or `NAV-VISUAL` (`v`). There `h` and `l` move left and right, and `RETURN`, `-`, `BACKSPACE`, `r`, `/`, `i` and `:` do nothing
+- While selecting, the submap is `NAV-SELECT` (`SPACE`) or `NAV-VISUAL` (`v`). There `h` and `l` move left and right, and `RETURN`, `-`, `BACKSPACE`, `r`, `/`, `i`, `:`, `TAB`, `SHIFT+TAB` and the mark keys (`m`, `'`, `` ` ``) do nothing
 - After `p` the pasted files are selected, and `SPACE` keeps them. To start a new selection, move first
 - `y`, `x`, `p` and `d` act on the first press, so pressing `d` twice can trash two files
 - `ESC` after `v` or `SPACE` ends the selecting but keeps the files selected, so `d` still acts on all of them; the next motion clears the selection
