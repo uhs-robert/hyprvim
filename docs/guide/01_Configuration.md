@@ -139,7 +139,7 @@ require("lua/plugins/hyprvim").setup({
 Runs a small helper program that tells HyprVim when a text field gets or loses the focus. It is off by default and has no visible effect yet: it is the groundwork for entering INSERT in a text field by itself.
 
 - The helper registers as your input method, and Wayland allows only one. Leave this off if you type with fcitx or ibus. When one of them is already running, HyprVim says so and works as before. When HyprVim starts first, the other one does not work.
-- On a git install HyprVim compiles the helper in the background, the first time and after an update. That needs `cc`, `pkg-config`, `wayland-scanner` and the `wayland-client` headers: `gcc`, `pkgconf` and `wayland` on Arch. If the build fails you get one notification, and everything else keeps working. The Nix package comes with the helper built.
+- On a git install HyprVim compiles the helper in the background, the first time and after an update. That needs `cc`, `pkg-config`, `wayland-scanner` and the `wayland-client` headers: `gcc`, `pkgconf` and `wayland` on Arch. The helper also needs `flock` to run, part of `util-linux`. If something is missing or the build fails you get one notification, and everything else keeps working. The Nix package comes with the helper built and `flock` included.
 - Hyprland sends an input method the text around the cursor if the app shares it, and some apps may do so in password fields. The helper ignores that text. It never stores it or passes it on, and it reports only that a field got or lost the focus.
 
 ### `enable_debug`
