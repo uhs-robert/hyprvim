@@ -269,7 +269,7 @@ Press `SUPER + V` (or your configured leader key + activation key) to enter **NO
 #### Basic Workflow
 
 1. **Enter NORMAL mode**: `SUPER + V`
-2. **See all keybindings**: Type `:help` to show help
+2. **See the keybindings**: Press `SPACE` for the WhichKey HUD of the current mode, or read the [Guide](./docs/guide/00_README.md)
 3. **Navigate**: Use `hjkl`, `w`, `b`, `e` to move around
 4. **Select text/items**: Press `v` for visual mode, then navigate to select
 5. **Edit**: Use operators like `d`, `c`, `y` with motions or in visual mode
@@ -294,7 +294,7 @@ Multi-clipboard management with named registers (`"a` - `"z`) and special regist
 
 ### Commands
 
-Press `:` in **NORMAL** mode to execute Vim-style commands. Common commands: `:w` (save), `:q` (quit), `:wq` (save & quit), `:split` (split window), `:float [on|off]` (floating), `:fullscreen [maximized|fullscreen]`, `:workspace <N|name:Web|empty>` (switch workspace), `:move_workspace N` (send window to workspace), `:move X Y` (nudge by pixels), `:monitor <dir|name>` (focus monitor), `:window class:firefox` (focus window), `:rename <name>` (rename workspace), `:special <name>` (scratchpad), `:swap <l|r|u|d>`, `:resize_width N`, `:opacity V` or `:opacity +0.1` (any window, not just the focused one), `:prop <name> <value>`, `:set <option> <value>` (any Hyprland option), `:group` (tabbed groups), `:marks`, `:reload`, `:update`, `:!cmd` (shell), `:silent !cmd` (launch detached). Full reference: `:help`, or `:help <command>` for one entry.
+Press `:` in **NORMAL** or **NAVIGATE** mode to execute Vim-style commands. Common commands: `:w` (save), `:q` (quit), `:wq` (save & quit), `:split` (split window), `:float [on|off]` (floating), `:fullscreen [maximized|fullscreen]`, `:workspace <N|name:Web|empty>` (switch workspace), `:move_workspace N` (send window to workspace), `:move X Y` (nudge by pixels), `:monitor <dir|name>` (focus monitor), `:window class:firefox` (focus window), `:rename <name>` (rename workspace), `:special <name>` (scratchpad), `:swap <l|r|u|d>`, `:resize_width N`, `:opacity V` or `:opacity +0.1` (any window, not just the focused one), `:prop <name> <value>`, `:set <option> <value>` (any Hyprland option), `:group` (tabbed groups), `:marks`, `:reload`, `:update`, `:!cmd` (shell), `:silent !cmd` (launch detached). Full reference: `:help`, or `:help <command>` for one entry.
 
 > **📖 Learn more:** [Command Mode guide](./docs/guide/03_Modes.md#️-command-mode)
 
