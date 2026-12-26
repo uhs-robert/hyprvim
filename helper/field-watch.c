@@ -42,7 +42,8 @@ enum exit_status {
 #define SHUTDOWN_LIMIT_S 5
 
 struct watcher {
-  const char *owner_file, *token, *run;
+  const char *owner_file, *token;
+  int run;
   struct wl_seat *seat;
   struct zwp_input_method_manager_v2 *manager;
   bool is_slot_taken;
@@ -133,7 +134,7 @@ static bool is_wanted(const struct watcher *watcher) {
 static bool start_report(struct watcher *watcher) {
   extern char **environ;
   char call[256];
-  int length = snprintf(call, sizeof call, "_hv_field_report('%s', %s, %s)", watcher->token, watcher->run,
+  int length = snprintf(call, sizeof call, "_hv_field_report('%s', %d, %s)", watcher->token, watcher->run,
                         watcher->has_field ? "true" : "false");
   if (length < 0 || (size_t)length >= sizeof call) return false;
 
@@ -215,7 +216,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "usage: field-watch <owner_file> <token> <run> <supervisor_pid>\n");
     return EXIT_FAILED;
   }
-  struct watcher watcher = {.owner_file = argv[1], .token = argv[2], .run = argv[3]};
+  struct watcher watcher = {.owner_file = argv[1], .token = argv[2], .run = atoi(argv[3])};
 
   /* libwayland would print the text of every field, and a core dump would hold the latest. */
   unsetenv("WAYLAND_DEBUG");
@@ -258,14 +259,18 @@ int main(int argc, char **argv) {
 
   enum exit_status status = watch(&watcher, display, owner_events, signals);
 
+  /* A Hyprland that does not answer must not keep the next helper waiting: SIGALRM then ends this process, and the closed
+   * connection frees the slot. The supervisor still reports the end. */
+  alarm(SHUTDOWN_LIMIT_S);
   if (status == EXIT_FAILED) {
     finish_report(&watcher, 0);
+    /* The field may still have the focus. The next run number says that the helper ended, as the supervisor's report does,
+     * and keeps this from looking like a field that was left. */
+    watcher.run++;
     watcher.has_field = false;
     if (watcher.reported_field && start_report(&watcher)) finish_report(&watcher, 0);
   }
-  /* The next helper starts as soon as this one is gone, and must find the slot free. A Hyprland that does not answer must
-   * not keep it waiting: SIGALRM then ends this process, and the closed connection frees the slot. */
-  alarm(SHUTDOWN_LIMIT_S);
+  /* The next helper starts as soon as this one is gone, and must find the slot free. */
   zwp_input_method_v2_destroy(input_method);
   wl_display_roundtrip(display);
   wl_display_disconnect(display);
