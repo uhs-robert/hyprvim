@@ -95,7 +95,7 @@ If you'd like an extra config added, raise a feature request or put one together
 | `quickshell` _(optional)_                      | Which-key HUD and prompt renderer (`frontend = "quickshell"`)   |
 | `jq` _(optional)_                              | Required by the which-key HUD and manual-install updater        |
 | `socat` _(optional)_                           | Required by the which-key HUD daemon                            |
-| C compiler and `pkg-config` _(optional)_       | Build the helper for `auto_insert` on git installs              |
+| C compiler, `pkg-config`, `flock` _(optional)_ | Build and run the helper for `auto_insert` on git installs      |
 
 ### AUR Install (Coming Soon)
 

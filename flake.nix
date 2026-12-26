@@ -25,6 +25,7 @@
             src = self;
 
             nativeBuildInputs = [
+              pkgs.makeWrapper
               pkgs.pkg-config
               pkgs.util-linux
               pkgs.wayland-scanner
@@ -46,6 +47,12 @@
 
               mkdir -p $out/share/hyprvim
               cp -r . $out/share/hyprvim/
+              wrapProgram $out/share/hyprvim/scripts/hyprvim-field-watch \
+                --suffix PATH : ${pkgs.lib.makeBinPath [
+                  pkgs.coreutils
+                  pkgs.libnotify
+                  pkgs.util-linux
+                ]}
 
               runHook postInstall
             '';

@@ -46,7 +46,7 @@ binary_for() {
 
 # Name what a build needs and this system lacks.
 missing_tools() {
-  for tool in cc pkg-config wayland-scanner; do
+  for tool in cc pkg-config wayland-scanner flock; do
     command -v "$tool" >/dev/null 2>&1 || printf '%s ' "$tool"
   done
   command -v pkg-config >/dev/null 2>&1 && ! pkg-config --exists wayland-client && printf 'wayland-client '
@@ -93,7 +93,7 @@ ensure_built() {
 
 is_owner() { [ "$(cat "$instance_dir/owner" 2>/dev/null)" = "$token" ]; }
 
-# Tell HyprVim that no helper watches any more. Fails when this Hyprland is gone.
+# Tell HyprVim that no helper watches any more. Fails when Hyprland is gone or does not answer.
 report_gone() {
   for _ in 1 2 3; do
     is_owner || return
@@ -106,6 +106,10 @@ report_gone() {
 supervise() {
   # Hyprland has no display yet when it first loads the config. HyprVim calls again once it has.
   [ -n "$WAYLAND_DISPLAY" ] || return
+  if ! command -v flock >/dev/null 2>&1; then
+    notify_once flock "Could not start the text field helper for auto_insert. Missing: flock."
+    return
+  fi
   exec 9>"$instance_dir/lock"
   if ! flock -w "$LOCK_WAIT_S" 9; then
     log "the helper before this one did not end"
@@ -134,7 +138,10 @@ supervise() {
 
     # A report from the helper that just ended can still be on its way. The higher run number outranks it.
     run=$((run + 1))
-    report_gone "$run" || return
+    if ! report_gone "$run"; then
+      is_owner && log "Hyprland does not answer, so the helper stays off until a reload"
+      return
+    fi
     [ $(($(date +%s) - started_at)) -ge "$STABLE_AFTER_S" ] && quick_restarts=0
     quick_restarts=$((quick_restarts + 1))
     if [ "$quick_restarts" -gt "$MAX_QUICK_RESTARTS" ]; then
