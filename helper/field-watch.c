@@ -46,7 +46,6 @@ struct watcher {
   bool has_field;
   int64_t lost_at_ms;
   bool reported_field;
-  unsigned report_count;
   pid_t report_pid; /* 0 while no report is under way */
 };
 
@@ -131,8 +130,8 @@ static bool is_wanted(const struct watcher *watcher) {
 static bool start_report(struct watcher *watcher) {
   extern char **environ;
   char call[256];
-  int length = snprintf(call, sizeof call, "_hv_field_report('%s', %s, %u, %s)", watcher->token, watcher->run,
-                        ++watcher->report_count, watcher->has_field ? "true" : "false");
+  int length = snprintf(call, sizeof call, "_hv_field_report('%s', %s, %s)", watcher->token, watcher->run,
+                        watcher->has_field ? "true" : "false");
   if (length < 0 || (size_t)length >= sizeof call) return false;
 
   char *arguments[] = {"hyprctl", "eval", call, NULL};

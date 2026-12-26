@@ -17,18 +17,17 @@ local owner_file = instance_dir .. "/owner"
 ---@type string|nil
 local token = nil
 
----Latest accepted report. `run` grows when a helper is replaced after a crash, `count` with each of its reports.
-local last_run, last_count = 0, 0
+---Run of the latest accepted report. It grows when a helper is replaced after a crash.
+local last_run = 0
 
----Called by the helper through `hyprctl eval`. Drops a report from a stopped helper and one that newer reports overtook.
+---Called by the helper through `hyprctl eval`. Drops what an earlier helper still had on its way when it ended. Reports of
+---one helper cannot overtake each other: it waits for each call, and Hyprland drops a call that timed out.
 ---@param from string  token of the helper that reports
 ---@param run integer
----@param count integer
 ---@param has_focus boolean
-local function on_report(from, run, count, has_focus)
-  if from ~= token then return end
-  if run < last_run or (run == last_run and count <= last_count) then return end
-  last_run, last_count = run, count
+local function on_report(from, run, has_focus)
+  if from ~= token or run < last_run then return end
+  last_run = run
   Field.has_focus = has_focus
 end
 
@@ -42,7 +41,7 @@ end
 ---Start a helper in place of any earlier one.
 local function start_helper()
   Field.has_focus = false
-  last_run, last_count = 0, 0
+  last_run = 0
   token = string.format("%d-%d", os.time(), math.random(0, 2 ^ 31 - 1))
   os.execute("mkdir -p -m 700 " .. sh_escape(instance_dir))
   Utils.write_file(owner_file, token)

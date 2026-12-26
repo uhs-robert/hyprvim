@@ -97,7 +97,7 @@ is_owner() { [ "$(cat "$instance_dir/owner" 2>/dev/null)" = "$token" ]; }
 report_gone() {
   for _ in 1 2 3; do
     is_owner || return
-    hyprctl eval "_hv_field_report('$token', $1, 0, false)" >/dev/null 2>&1 && return
+    hyprctl eval "_hv_field_report('$token', $1, false)" >/dev/null 2>&1 && return
     sleep 1
   done
   return 1
