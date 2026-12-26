@@ -56,14 +56,14 @@ Prefix any yank, delete, or paste operation with `"<register>`:
 
 ### Special Registers
 
-| Register | Name       | Description                                   |
-| -------- | ---------- | --------------------------------------------- |
-| `""`     | Unnamed    | Default register, syncs with system clipboard |
-| `"0`     | Yank       | Last yanked text, preserved during deletes    |
-| `"_`     | Black Hole | Delete without affecting clipboard            |
-| `"/`     | Search     | Last search term (read-only)                  |
-| `"a-z`   | Named      | User-defined storage registers                |
-| `"1-9`   | Numbered   | History of your last deletes, newest in 1     |
+| Register | Name       | Description                                                 |
+| -------- | ---------- | ----------------------------------------------------------- |
+| `""`     | Unnamed    | Default register, syncs with system clipboard               |
+| `"0`     | Yank       | Last yanked text, preserved during deletes                  |
+| `"_`     | Black Hole | Delete without affecting clipboard                          |
+| `"/`     | Search     | Last search term (read-only)                                |
+| `"a-z`   | Named      | User-defined storage registers                              |
+| `"1-9`   | Numbered   | Unnamed deletes, newest in 1 (back-to-back repeats skipped) |
 
 ### Register Workflow Example
 
