@@ -42,7 +42,7 @@ Built on Hyprland’s native submap system, uses standard GUI application keyboa
 - **🧭 Navigation** - Character (`hjkl`), word (`w/b/e`), line (`0/$`), paragraph (`{}`), page (`Ctrl+d/u`), document (`gg/G`)
 - **✂️ Operators** - Delete (`d`), change (`c`), yank (`y`) with motion and text object support
 - **📝 Text Objects** - Inner/around word (`iw/aw`), inner/around paragraph (`ip/ap`)
-- **🔢 Count Support** - Repeat any motion or operator (e.g., `5j`, `3dw`, `2yy`)
+- **🔢 Count Support** - Repeat any motion or operator (e.g., `5j`, `3dw`, `2yw`)
 - **📌 Marks** - Save and jump to positions across workspaces/monitors (`m{mark}`, `` `{mark} ``, `''` for last window)
 - **📋 Registers** - Multi-clipboard with named (`"a-z`) and special registers (`"0`, `"_`, `"/`)
 - **🔍 Find/Search** - Interactive search (`/`, `?`, `f`, `t`, `*`, `#`) with next/previous (`n/N`)
@@ -296,7 +296,7 @@ Multi-clipboard management with named registers (`"a` - `"z`) and special regist
 
 Press `:` in **NORMAL** mode to execute Vim-style commands. Common commands: `:w` (save), `:q` (quit), `:wq` (save & quit), `:split` (split window), `:float [on|off]` (floating), `:fullscreen [maximized|fullscreen]`, `:workspace <N|name:Web|empty>` (switch workspace), `:move_workspace N` (send window to workspace), `:move X Y` (nudge by pixels), `:monitor <dir|name>` (focus monitor), `:window class:firefox` (focus window), `:rename <name>` (rename workspace), `:special <name>` (scratchpad), `:swap <l|r|u|d>`, `:resize_width N`, `:opacity V` or `:opacity +0.1` (any window, not just the focused one), `:prop <name> <value>`, `:set <option> <value>` (any Hyprland option), `:group` (tabbed groups), `:marks`, `:reload`, `:update`, `:!cmd` (shell), `:silent !cmd` (launch detached). Full reference: `:help`, or `:help <command>` for one entry.
 
-> **📖 Learn more:** [Command Mode guide](./docs/guide/03_Modes.md#-command-mode)
+> **📖 Learn more:** [Command Mode guide](./docs/guide/03_Modes.md#️-command-mode)
 
 ### Access to Common Keyboard Shortcuts Too
 

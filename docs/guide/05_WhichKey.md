@@ -197,7 +197,7 @@ For normal use, the built-in `SPACE` toggle and automatic submap display are eno
 Otherwise you may call it manually like so:
 
 ```lua
-hl.bind("SHIFT + SLASH", function() require("lua.plugins.hyprvim").whichkey.toggle() end, { desc = "Open WhichKey" } )
+hl.bind("SHIFT + SLASH", function() require("lua/plugins/hyprvim").whichkey.toggle() end, { desc = "Open WhichKey" } )
 ```
 
 <!-- Page Nav -->
