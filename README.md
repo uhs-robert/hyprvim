@@ -277,7 +277,7 @@ Press `SUPER + V` (or your configured leader key + activation key) to enter **NO
 6. **Return to insert**: Press `i`, `a`, or other insert commands
 7. **Exit Vim mode**: Press `SUPER + V` again or `SUPER + ESC`
 
-In a file explorer, `SUPER + V` enters **NAVIGATE** mode instead. For a menu or a file dialog in any other app, press `SUPER + SHIFT + V`.
+In a file explorer, `SUPER + V` enters **NAVIGATE** mode instead. For a menu or a file dialog in any other app, press `SUPER + SHIFT + V`. With [`auto_insert`](./docs/guide/03_Modes.md#insert-in-text-fields) on, a text field that gets the focus in NAVIGATE switches to INSERT, and leaving it brings NAVIGATE back.
 
 > **📖 Learn more:** [Navigate mode guide](./docs/guide/03_Modes.md#-navigate-mode)
 
@@ -352,7 +352,7 @@ require("lua/plugins/hyprvim").setup({
   updates = {
     channel = "stable",         -- "stable" (latest release), "nightly" (git HEAD), "off", or a tag/commit SHA to pin
   },
-  auto_insert = false,          -- Groundwork, no visible effect yet; not with fcitx or ibus, see the Configuration guide
+  auto_insert = false,          -- INSERT instead of NAVIGATE while a text field has the focus; not with fcitx or ibus, see the Configuration guide
   enable_debug = false,
   max_count = 1000,
   -- close_handler = function(addresses, kill) ... end,  -- replace HyprVim's window close behavior

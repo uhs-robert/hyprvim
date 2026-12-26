@@ -8,6 +8,7 @@
 local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local Bind = require("hyprvim.lib.bind") ---@class HyprVimBindLib
 local Focus = require("hyprvim.vim.focus") ---@class VimFocus
+local Field = require("hyprvim.vim.field") ---@class VimField
 
 --- @class VimLayers
 local Layers = {}
@@ -72,6 +73,7 @@ local function hand_over_keys(opts)
   if has_keys then return Submap.hold() end
   if not Submap.is_held() then return end
   Submap.release()
+  Field.check_after_layer()
   -- The last window can have closed behind the layer, and then no focus event follows.
   Focus.check_for_no_window()
 end

@@ -1,9 +1,12 @@
 -- vim/field.lua
--- Knows whether a text field has the focus, from the reports of a helper program (scripts/hyprvim-field-watch).
+-- Swaps NAVIGATE for INSERT while a text field has the focus, from the reports of a helper program
+-- (scripts/hyprvim-field-watch). A report can be late, wrong or missing, so whatever is unsure ends in INSERT: the keys of
+-- NAVIGATE would edit the field or trash a file.
 
 local Config = require("hyprvim.config") ---@class HyprVimConfigModule
 local Utils = require("hyprvim.lib.utils") ---@class HyprVimUtils
 local Bind = require("hyprvim.lib.bind") ---@class HyprVimBindLib
+local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local sh_escape = Utils.sh_escape
 
 --- @class VimField
@@ -18,8 +21,46 @@ local owner_file = instance_dir .. "/owner"
 ---@type string|nil
 local token = nil
 
----Run of the latest accepted report. It grows when a helper is replaced after a crash.
+---Run of the latest accepted report. It grows when a helper ends before HyprVim stops it.
 local last_run = 0
+
+---Whether another window got the focus behind a layer, and the field in it still has to be looked at.
+local is_window_unchecked = false
+
+---Swap an active NAVIGATE, or one of its selecting modes, for INSERT.
+local function enter_insert()
+  if Submap.is_held() or Submap.kind(Submap.active()) ~= "navigate" then return end
+  local win = hl.get_active_window()
+  -- A NAVIGATE entered by hand in HyprVim's own terminals has nothing to type in.
+  if win and win.class:find("^hyprvim%-") then return end
+  Submap.enter("INSERT", { for_field = "focused" })
+end
+
+local function on_gained()
+  if Submap.insert_for_field == "awaited" and not Submap.is_held() then Submap.insert_for_field = "focused" end
+  enter_insert()
+end
+
+local function on_lost()
+  if Submap.insert_for_field ~= "focused" or Submap.is_held() or Submap.active() ~= "INSERT" then return end
+  Submap.enter("NAVIGATE")
+end
+
+---Treat a field in the window that just got the focus as gained. A move from one field to the next sends no report. If
+---the field was in the window before, its loss follows and brings NAVIGATE back.
+function Field.check_new_window()
+  is_window_unchecked = Submap.is_held()
+  if Field.has_focus then enter_insert() end
+end
+
+---Look at the window that got the focus behind the layer that just closed.
+function Field.check_after_layer()
+  if is_window_unchecked then Field.check_new_window() end
+end
+
+---Whether Escape belongs to the app, which closes a dialog or a completion with it. The loss of the field then ends INSERT.
+---@return boolean
+function Field.takes_escape() return Field.has_focus and Submap.insert_for_field == "focused" end
 
 ---Called by the helper through `hyprctl eval`. Drops what an earlier helper still had on its way when it ended. Reports of
 ---one helper cannot overtake each other: it waits for each call, and Hyprland drops a call that timed out.
@@ -28,8 +69,12 @@ local last_run = 0
 ---@param has_focus boolean
 local function on_report(from, run, has_focus)
   if from ~= token or run < last_run then return end
+  -- A run starts with a gain, so this means that the helper ended. The field may still have the focus, and its INSERT stays.
+  local has_helper_ended = run > last_run and not has_focus
+  local is_change = has_focus ~= Field.has_focus
   last_run = run
   Field.has_focus = has_focus
+  if is_change and not has_helper_ended then (has_focus and on_gained or on_lost)() end
 end
 
 ---@param problem string

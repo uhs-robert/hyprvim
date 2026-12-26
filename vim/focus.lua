@@ -3,6 +3,7 @@
 
 local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local App = require("hyprvim.hypr.app") ---@class HyprVimApp
+local Field = require("hyprvim.vim.field") ---@class VimField
 
 --- @class VimFocus
 local Focus = {}
@@ -46,6 +47,7 @@ local function start_navigate_soon()
     class_to_start = nil
     Submap.started_by_focus = true
     Submap.enter("NAVIGATE")
+    Field.check_new_window()
   end, { timeout = DEFER_MS, type = "oneshot" })
 end
 
@@ -85,8 +87,12 @@ local function on_window_active()
   if not spec then return end
 
   if App.is_off() or Submap.is_out_of_place() then return Focus.leave_vim() end
-  if spec.on_other_window then return Submap.enter(spec.on_other_window) end
-  Submap.refit()
+  if spec.on_other_window then
+    Submap.enter(spec.on_other_window)
+  else
+    Submap.refit()
+  end
+  Field.check_new_window()
 end
 
 ---Handler for `keybinds.submap`.
