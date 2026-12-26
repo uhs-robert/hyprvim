@@ -14,6 +14,11 @@ local Submap = {
   --- session, so that a timer or prompt left over from it can't turn a mode on in an app that starts none.
   --- @type boolean
   started_by_focus = false,
+  --- What an active INSERT does with a text field. "focused": a field started it, so it ends with that field. "awaited":
+  --- a key that should open a field started it, and the first field to get the focus makes it "focused". nil: entered by
+  --- hand, or no INSERT.
+  --- @type "awaited"|"focused"|nil
+  insert_for_field = nil,
 }
 
 --- @class SubmapContext
@@ -28,7 +33,7 @@ local Submap = {
 --- @field on_other_window? string  Mode to enter when another window gets the focus, for a mode tied to one window
 --- @field desc?     string
 --- @field enter?    string|string[]
---- @field escape?   "reset"|"previous"|string|false|fun(ctx: SubmapContext)  Exit on ESCAPE; defaults to "reset"
+--- @field escape?   "reset"|"previous"|string|false|fun(ctx: SubmapContext): table|nil  Exit on ESCAPE; defaults to "reset"
 --- @field back?     "escape"|"previous"|string|false|fun(ctx: SubmapContext)  BackSpace target; default mirrors escape; "previous" = history via Submap.back(); false = no bind
 --- @field catchall? "stay"|"reset"|false|fun(ctx: SubmapContext)   Unbound-key policy; defaults to false
 --- @field on_enter? fun(ctx: SubmapContext)
@@ -142,6 +147,7 @@ local function track(name)
   is_lone_picker = Submap.kind(name) == "picker" and (Submap.current == "reset" or is_lone_picker)
   Submap.previous = Submap.current
   Submap.current = name
+  Submap.insert_for_field = nil
 end
 
 ---Whether a mode that the focus started has no place in the app.
@@ -186,7 +192,7 @@ end
 --- focus, after a session that the focus started.
 --- Re-entering the current submap only re-dispatches (no hooks, no state change).
 --- @param name string
---- @param opts? { by_hand?: boolean }  by_hand: NAVIGATE asked for outright, so it stays in an app that suits NORMAL
+--- @param opts? { by_hand?: boolean, for_field?: "awaited"|"focused" }  by_hand: NAVIGATE asked for outright, so it stays in an app that suits NORMAL; for_field: see `Submap.insert_for_field`
 function Submap.enter(name, opts)
   if name == "reset" then return Submap.reset() end
   if not Submap.registry[name] then return end
@@ -212,6 +218,7 @@ function Submap.enter(name, opts)
   fire_exit(Submap.registry[prev_name], prev_name, name)
 
   track(name)
+  Submap.insert_for_field = opts and opts.for_field
 
   go_live(name)
 
@@ -238,6 +245,7 @@ end
 
 --- Exit the submap according to its spec.escape policy.
 --- @param spec SubmapSpec
+--- @return table|nil  bind result, e.g. to let the app have the key
 function Submap.exit(spec)
   local escape = spec.escape
   if escape == nil then escape = "reset" end
@@ -272,6 +280,8 @@ end
 function Submap.refit()
   local active = Submap.active()
   if not Submap.registry[active] then return end
+  -- In this app the end of INSERT would be NORMAL, whose keys would edit the text that may be typed by then.
+  if Submap.insert_for_field and fit("NAVIGATE") ~= "NAVIGATE" then Submap.insert_for_field = nil end
   if fit(active) == active then return remember_fit(active) end
   Submap.enter(active)
 end
@@ -464,7 +474,7 @@ function Submap.define(spec)
 
   function M.enter() Submap.enter(spec.name) end
 
-  function M.exit() Submap.exit(spec) end
+  function M.exit() return Submap.exit(spec) end
 
   function M.back()
     local back = spec.back

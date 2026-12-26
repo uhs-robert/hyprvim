@@ -43,7 +43,7 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 
 ### In INSERT Mode
 
-- All keys will pass through except for `ESC`. You may type normally, just like in Vim.
+- All keys will pass through except for `ESC` (with `auto_insert`, `ESC` passes too in [some text fields](#insert-in-text-fields)). You may type normally, just like in Vim.
 - Keep in mind, a submap is still active while in INSERT mode. So, only your `submap_universal` keys from Hyprland will work while in a submap.
 - Press `ESC` to return to NORMAL mode, or to NAVIGATE mode if you came from there.
 
@@ -74,10 +74,32 @@ require("lua/plugins/hyprvim").setup({
 - HyprVim turns off again, also from INSERT, when the focus moves to an app without the setting or to an empty workspace. A mode you started with a shortcut follows the focus as described above instead
 - After you exit with `SUPER + V`, it stays off in the app's dialogs and other windows. It starts again once another app, or an empty workspace, had the focus in between. Launchers and popups do not count
 - If you get to the app from a submap of your own, such as one for moving between windows, NAVIGATE starts when that submap ends
-- Text fields and dialogs of the app start in NAVIGATE too, because HyprVim cannot tell that you are about to type. Press `i` first, or a name typed in the path bar runs as commands
+- Text fields and dialogs of the app start in NAVIGATE too, because HyprVim cannot tell that you are about to type. Press `i` first, or a name typed in the path bar runs as commands. [`auto_insert`](#insert-in-text-fields) does this for you in most fields
 - While a mode is on, only your Hyprland binds with `submap_universal` work. Add that flag to the binds you want in the app, such as the one that opens your launcher
 - After NAVIGATE has started by itself, a bind of your own that uses `hl.dsp.submap("NORMAL")` does nothing in an app without the setting, until you start a mode with `SUPER + V`, `SUPER + SHIFT + V` or `:submap`. HyprVim cannot tell such a bind from a prompt or editor of the ended session that returns late
 - After a config reload HyprVim is off, and stays off in the app that has the focus until you leave it and come back
+
+### INSERT in text fields
+
+Set [`auto_insert = true`](01_Configuration.md#auto_insert) and HyprVim follows the text fields while NAVIGATE is on:
+
+- When a text field gets the focus, such as Thunar's path bar or a rename dialog, NAVIGATE becomes INSERT. When the field loses the focus or closes, NAVIGATE comes back
+- After `r` and `/`, NAVIGATE comes back as soon as the name or search field closes, so `ENTER` on a new name is enough
+- An app with `start = "focus"` starts in INSERT if one of its text fields has the focus. If you come from a text field in another app, INSERT can show for a moment first
+- `ESC` goes to the app, so one press closes a dialog. Thunar's path bar keeps the focus on `ESC`, so there you stay in INSERT until you press `ENTER` or click on the files
+- An INSERT you entered with `i` is yours: no field ends it, and `ESC` returns to NAVIGATE
+- Nothing else changes. A field never turns HyprVim on, and NORMAL, VISUAL, the mark and register menus, prompts and apps set to `off` ignore it. If you start NAVIGATE by hand while a field has the focus, it stays NAVIGATE until you press `i`
+- If a field closes while a launcher is open, you can be left in INSERT. One `ESC` returns to NAVIGATE. The same goes for the rare case that the helper program stops
+
+It relies on what the app tells Hyprland, so it is a best effort. Look at the mode before you type where it is known to fall short:
+
+- It cannot run together with fcitx or ibus, because Wayland allows one input method. See [`auto_insert`](01_Configuration.md#auto_insert)
+- The switch takes a moment, usually less than 0.1 seconds but up to about 0.3 for a dialog or on a busy machine. A `d` typed right after you open a dialog with the mouse can still trash a file
+- A right-click menu over a text field is not reported, so HyprVim stays in INSERT there
+- The file name field in Chromium's save dialog is not reported. Press `i` first
+- LibreOffice Calc counts the whole sheet as a text field, and Writer does the same with a document and its menus. A NAVIGATE you started by hand in another window becomes INSERT when you switch to them. Terminals do this too
+- X11 apps that run through XWayland are not expected to report anything, so they work as without the setting
+- Of the file managers only Thunar is tested. If another one opens in INSERT and stays there, turn the setting off and [report it](https://github.com/uhs-robert/hyprvim/issues)
 
 ### In NAVIGATE Mode
 
@@ -114,7 +136,7 @@ require("lua/plugins/hyprvim").setup({
 - `y`, `x`, `p` and `d` act on the first press, so pressing `d` twice can trash two files
 - `ESC` after `v` or `SPACE` ends the selecting but keeps the files selected, so `d` still acts on all of them; the next motion clears the selection
 - After clearing a `v` selection with `ESC`, move once before you press `v` again. In the icon and compact views the old range can come back otherwise
-- After `r` or `/`, type as usual and press `ESC` to return to NAVIGATE
+- After `r` or `/`, type as usual and press `ESC` to return to NAVIGATE. With [`auto_insert`](#insert-in-text-fields) that happens by itself when the field closes
 - Copied and cut files skip [registers](04_Advanced.md#-registers) and stay on the clipboard when you exit HyprVim
 - There is no undo key and no permanent delete. Where a folder has no trash, the file explorer itself may ask to delete for good
 

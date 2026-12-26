@@ -153,13 +153,14 @@ local function by_app(in_explorer, elsewhere)
   return function() return (App.is_navigate() and in_explorer or elsewhere)() end
 end
 
----Open a text field with a shortcut and type in it.
+---Open a text field with a shortcut and type in it. If a field has the focus already, the new one may send no report, so
+---INSERT then waits for Escape as it does without `auto_insert`.
 ---@param mods string
 ---@param key  string
 ---@return fun()
 local function type_into(mods, key)
   return cc(function()
-    Submap.enter("INSERT")
+    Submap.enter("INSERT", { for_field = "awaited" })
     send_queued(mods, key)
   end)
 end

@@ -204,7 +204,7 @@ R → "hello"     - Replace next 5 characters with "hello"
 | `leader + navigate` | Enter NAVIGATE mode, from Hyprland or from NORMAL                |
 | `leader + exit`     | Exit Vim mode entirely (back to Hyprland)                        |
 
-The default chords are `SUPER + V`, `SUPER + SHIFT + V` and `SUPER + ESCAPE`. In NORMAL and NAVIGATE mode `ESC` goes to the app.
+The default chords are `SUPER + V`, `SUPER + SHIFT + V` and `SUPER + ESCAPE`. In NORMAL and NAVIGATE mode `ESC` goes to the app, and with `auto_insert` also in a [text field that switched to INSERT](03_Modes.md#insert-in-text-fields).
 
 ---
 
