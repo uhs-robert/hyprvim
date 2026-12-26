@@ -4,7 +4,7 @@ This section assumes that you have installed to the [default location per the in
 
 HyprVim can be configured via an optional `opts` table that you may pass when calling the `setup()` function.
 
-All [default options are listed here](https://github.com/uhs-robert/hyprvim/tree/main#-configuration) and the [raw config code can be found here](../../config.lua).
+All [default options are listed here](https://github.com/uhs-robert/hyprvim/tree/main#️-configuration) and the [raw config code can be found here](../../config.lua).
 
 ## Option Groups
 
@@ -22,7 +22,7 @@ The activation chord starts NORMAL mode from Hyprland, or NAVIGATE mode in an [a
 `V` is mnemonic for Vim mode, but some setups already bind `SUPER + V` to clipboard history. If the chord does nothing after install, it is taken by something else. Set `activate` to any free key:
 
 ```lua
-require("hyprvim").setup({ keys = { activate = "ESCAPE" } })
+require("lua/plugins/hyprvim").setup({ keys = { activate = "ESCAPE" } })
 ```
 
 ### `applications`
@@ -39,7 +39,7 @@ Controls the external programs HyprVim launches.
 Sets how much HyprVim takes over in an app, by its exact window class. `hyprctl clients` shows the class of every open window.
 
 ```lua
-require("hyprvim").setup({
+require("lua/plugins/hyprvim").setup({
   apps = {
     firefox = "off",
     ["my-file-manager"] = { mode = "navigate" },
@@ -150,7 +150,7 @@ The handler receives two arguments: `addresses` (a list of Hyprland window addre
 Leave it nil (the default) for normal behavior.
 
 ```lua
-require("hyprvim").setup({
+require("lua/plugins/hyprvim").setup({
   close_handler = function(addresses, kill)
     for _, addr in ipairs(addresses) do
       local action = kill and hl.dsp.window.kill or hl.dsp.window.close
@@ -179,7 +179,7 @@ HyprVim does not ship a mode indicator. Use the one provided by Waybar if you wa
 HyprVim also includes optional extras for a broader desktop workflow:
 
 - [Hyprland Basics](https://github.com/uhs-robert/hyprvim/tree/main/extras/hyprland-basics)
-- [Keyboard-driven Mouse Control](https://github.com/uhs-robert/hyprvim/tree/main/extras/wl-kbptr)
+- [Keyboard-driven Mouse Control](https://git.sr.ht/~brocellous/wl-kbptr)
 - [Web Browser Vim Navigation](https://github.com/uhs-robert/hyprvim/tree/main/extras/vimium)
 
 See [all extras](https://github.com/uhs-robert/hyprvim/tree/main/extras) for the full list.

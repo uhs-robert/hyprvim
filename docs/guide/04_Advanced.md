@@ -7,11 +7,12 @@ Marks allow you to save and jump to specific locations across workspaces and mon
 | Key                | Description                                    |
 | ------------------ | ---------------------------------------------- |
 | `m<letter>`        | Save current position (e.g., `ma`, `mb`, `m1`) |
-| `` `<letter> ``    | Jump to a mark (e.g., `` `a ``, `` `b ``)      |
+| `'<letter>`        | Jump to a mark and stay in HyprVim             |
+| `` `<letter> ``    | Jump to a mark and exit HyprVim                |
 | `''` or ``` `` ``` | Jump to the last focused window                |
 | `gm`               | List all saved marks                           |
 | `dm<letter>`       | Delete mark (e.g., `dma`)                      |
-| `dm+backspace`     | Clear all marks                                |
+| `dm` + `DELETE`    | Clear all marks                                |
 
 The jump menu (`'` or `` ` ``) also has:
 
@@ -62,7 +63,7 @@ Prefix any yank, delete, or paste operation with `"<register>`:
 | `"_`     | Black Hole | Delete without affecting clipboard            |
 | `"/`     | Search     | Last search term (read-only)                  |
 | `"a-z`   | Named      | User-defined storage registers                |
-| `"1-9`   | Numbered   | Available for additional storage              |
+| `"1-9`   | Numbered   | History of your last deletes, newest in 1     |
 
 ### Register Workflow Example
 
@@ -83,10 +84,10 @@ Sometimes the Vim-mode layer just doesn't cut it, for when you need macros and t
 
 Select any text and then activate this keybind to send the text to Vim/Nvim. From there, make your edits. Save and close to paste back.
 
-| Key                  | Description                               |
-| -------------------- | ----------------------------------------- |
-| `leader + N` or `gn` | Open editor with selection in NORMAL mode |
-| `leader + I` or `gi` | Open editor with selection in INSERT mode |
+| Key                                  | Description                               |
+| ------------------------------------ | ----------------------------------------- |
+| `leader + N`, or `gn` in visual mode | Open editor with selection in NORMAL mode |
+| `leader + I`, or `gi` in visual mode | Open editor with selection in INSERT mode |
 
 ### Opening Full Vim/Neovim
 
@@ -109,7 +110,7 @@ require("lua/plugins/hyprvim").setup({
 
 ### Flags
 
-You can manually invoke this script outside of HyprVim. See [hyprland basics for quick access to hyprvim scripts](https://github.com/uhs-robert/hyprvim/tree/main/extras/hyprland-basics)
+You can manually invoke this script (`scripts/vim-open-editor`) outside of HyprVim.
 
 - `--ask-ext` - Prompt for file extension (enables syntax highlighting)
 - `--keystroke-mode` - For terminals that don't accept clipboard paste

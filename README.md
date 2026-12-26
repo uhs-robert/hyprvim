@@ -37,7 +37,7 @@
 Built on Hyprland’s native submap system, uses standard GUI application keyboard shortcut macros to emulate Vim-style navigation and text editing.
 
 - **🚦 Vim Modes** - `NORMAL`, `INSERT`, `VISUAL`, `V-LINE`, `NAVIGATE`, and `COMMAND` modes
-- **📁 Navigate Mode** - Move around file explorers, menus and dropdowns, open (`l`) and go back (`h`), select one by one (`SPACE`), and copy (`y`), cut (`x`), paste (`p`) and trash (`d`) files
+- **📁 Navigate Mode** - Move around file explorers, menus and dropdowns, open (`l`) and go to the parent folder (`h`), select one by one (`SPACE`), and copy (`y`), cut (`x`), paste (`p`) and trash (`d`) files
 - **🎛️ Per-App Setting** - Turn HyprVim `off` in an app, or pick the mode that the shortcut enters there
 - **🧭 Navigation** - Character (`hjkl`), word (`w/b/e`), line (`0/$`), paragraph (`{}`), page (`Ctrl+d/u`), document (`gg/G`)
 - **✂️ Operators** - Delete (`d`), change (`c`), yank (`y`) with motion and text object support
@@ -47,11 +47,10 @@ Built on Hyprland’s native submap system, uses standard GUI application keyboa
 - **📋 Registers** - Multi-clipboard with named (`"a-z`) and special registers (`"0`, `"_`, `"/`)
 - **🔍 Find/Search** - Interactive search (`/`, `?`, `f`, `t`, `*`, `#`) with next/previous (`n/N`)
 - **🔄 Replace** - Character (`r`) and string replacement (`R`)
-- **🔁 Surround** - Wrap text with pairs (`gs` for word, `S` in visual) - supports `()`, `{}`, `[]`, `<div>`, or custom with spaces
 - **↩️ Undo/Redo** - Standard undo/redo (`u`, `Ctrl+r`)
 - **⌨️ Command Mode** - Execute commands (`:w`, `:q`, `:split`, `:float`, `:workspace`, `:reload`, etc.)
-- **🗺️ Which-Key HUD** - Shows all keybinds for submaps on entry. Press `SPACE` to toggle, or `?` in `NAVIGATE` (requires `eww` or Quickshell)
-- **Open Vim/Nvim Anywhere** - Press `SUPER + N` to open selected text in Vim/Nvim for complex editing. Save/close to paste.
+- **🗺️ Which-Key HUD** - Shows all keybinds for submaps on entry. Press `SPACE` to toggle, or `?` in `NAVIGATE` and `NAV-SELECT` (requires `eww` or Quickshell)
+- **Open Vim/Nvim Anywhere** - Press `SUPER + N` in NORMAL or visual mode to open selected text in Vim/Nvim for complex editing. Save/close to paste.
 
 > [!WARNING]
 > Just like real Vim, you also need to know how to exit HyprVim: press `SUPER + ESC` or `SUPER + V` again
@@ -76,7 +75,7 @@ To use the extras, refer to their respective documentation.
 | Quickshell      | Reference Quickshell components for the WhichKey HUD and the prompt bar   | [extras/quickshell](extras/quickshell)             |
 | Waybar Submap   | Waybar submap visual Indicator                                            | [extras/waybar](extras/waybar)                     |
 | WhichKey        | WhichKey like display built using `eww` or Quickshell to see keybinds     | [docs/guide/whichkey](./docs/guide/05_WhichKey.md) |
-| Wl-kbptr        | Keyboard-driven mouse cursor control on Wayland                           | [extras/wl-kbptr](extras/wl-kbptr)                 |
+| Wl-kbptr        | Keyboard-driven mouse cursor control on Wayland                           | [wl-kbptr](https://git.sr.ht/~brocellous/wl-kbptr) |
 
 If you'd like an extra config added, raise a feature request or put one together and send a pull request.
 
@@ -231,7 +230,7 @@ hyprctl reload
 If `SUPER + V` does nothing after install, it is taken by something else in your config. Set `activate` to any free key:
 
 ```lua
-require("hyprvim").setup({ keys = { activate = "ESCAPE" } })
+require("lua/plugins/hyprvim").setup({ keys = { activate = "ESCAPE" } })
 ```
 
 ## 🔄 Staying Updated
@@ -270,7 +269,7 @@ Press `SUPER + V` (or your configured leader key + activation key) to enter **NO
 #### Basic Workflow
 
 1. **Enter NORMAL mode**: `SUPER + V`
-2. **See all keybindings**: Press `gh` to show help
+2. **See all keybindings**: Type `:help` to show help
 3. **Navigate**: Use `hjkl`, `w`, `b`, `e` to move around
 4. **Select text/items**: Press `v` for visual mode, then navigate to select
 5. **Edit**: Use operators like `d`, `c`, `y` with motions or in visual mode
@@ -301,9 +300,9 @@ Press `:` in **NORMAL** mode to execute Vim-style commands. Common commands: `:w
 
 ### Access to Common Keyboard Shortcuts Too
 
-HyprVim includes pragmatic pass-through bindings in **NORMAL** mode for better GUI interaction: `TAB`, `RETURN`, `CTRL+V/X/A/S/W/Z`.
+HyprVim includes pragmatic pass-through bindings in **NORMAL** mode for better GUI interaction: `TAB`, `SHIFT+TAB`, `RETURN`, `ALT+h/j/k/l` (sent as `ALT`+arrows), and `q` or `CTRL+C` (sent as `ESC`).
 
-This enables dialog navigation and clipboard operations without constantly switching to INSERT mode.
+This enables dialog navigation without constantly switching to INSERT mode.
 
 > [!WARNING]
 > These may trigger unwanted actions in text editors. Use `i` to enter INSERT mode when editing text, or override bindings via the [`keymaps` option](#️-configuration).
@@ -318,7 +317,7 @@ HyprVim offers _many_ different options to choose from. Have fun customizing wit
 <!-- config:start -->
 
 ```lua
-require("hyprvim").setup({
+require("lua/plugins/hyprvim").setup({
   keys = {
     leader = "SUPER",
     activate = "V",
@@ -427,7 +426,7 @@ This displays the active submap in your status bar.
 
 ### WhichKey
 
-WhichKey requires `eww` to display, or Quickshell with `which_key.frontend = "quickshell"`. It is an optional feature that is **disabled by default**.
+WhichKey requires `eww` to display, or Quickshell with `which_key.frontend = "quickshell"`. It is an optional feature that is **enabled by default** and needs one of those two installed.
 
 We **highly recommend using WhichKey** to learn the keybindings. It also displays active marks and works with your other submaps too.
 
@@ -464,7 +463,7 @@ Pass a `keymaps` table to `setup()` to override or extend the binds in any built
 Entries where a key matches a built-in bind will replace them; new keys are appended.
 
 ```lua
-require("hyprvim").setup({
+require("lua/plugins/hyprvim").setup({
   keymaps = {
     NORMAL = {
       { "w", function() my_custom_word() end, { desc = "custom word" } },  -- override built-in w
@@ -480,14 +479,14 @@ require("hyprvim").setup({
 
 Because `keymaps` are evaluated at `setup()` call time, inside your `hyprland.lua`, any functions that you have defined there are in scope.
 
-Built-in submap names: `"NORMAL"`, `"VISUAL"`, `"V-LINE"`, `"INSERT"`, `"GOTO"`, `"G-VISUAL"`, `"NAVIGATE"`, `"NAV-VISUAL"`, `"NAV-SELECT"`.
+The main built-in submap names (Waybar shows the others as you enter them): `"NORMAL"`, `"VISUAL"`, `"V-LINE"`, `"INSERT"`, `"GOTO"`, `"G-VISUAL"`, `"NAVIGATE"`, `"NAV-VISUAL"`, `"NAV-SELECT"`.
 
 ### Adding Custom Commands
 
 Pass a `commands` table to `setup()` to add new `:commands` or override built-ins.
 
 ```lua
-require("hyprvim").setup({
+require("lua/plugins/hyprvim").setup({
   commands = {
     browser  = function() hl.dispatch(hl.dsp.exec_cmd("firefox")) end,
     files    = function() hl.dispatch(hl.dsp.exec_cmd("thunar")) end,
@@ -499,7 +498,7 @@ require("hyprvim").setup({
 Custom commands appear in tab-completion alongside the built-in ones. Give one a description and arguments with the table form:
 
 ```lua
-require("hyprvim").setup({
+require("lua/plugins/hyprvim").setup({
   commands = {
     scratch = {
       function(args) hl.dispatch(hl.dsp.exec_cmd("my-scratch " .. args)) end,
@@ -516,7 +515,7 @@ Install [fzf](https://github.com/junegunn/fzf) to get a searchable completion me
 
 ### Other Extensions
 
-You can also reference HyprVim submaps in your own keybinds after sourcing HyprVim and use HyprVim scripts in your own keybinds. Some examples are included in [Hyprland basics](./extras/hyprland-basics).
+You can also reference HyprVim submaps in your own keybinds after sourcing HyprVim.
 
 If you make an enhancement that you think would benefit the community then please submit a pull request and I'll be happy to review it.
 

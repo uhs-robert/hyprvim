@@ -17,12 +17,10 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - Press `y` to yank selection
 - Press `d` to delete selection
 - Press `c` to change selection (delete and enter insert)
-- Press `g` to access G-VISUAL for go commands like (`gg`, `gG`, `gs`, `gn`, and `gi`)
+- Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `G`, `gn`, and `gi`)
 - Press `ESC` to return to NORMAL mode
 
 > [!NOTE]
-> `gs` surrounds the selected text with character(s)
->
 > `gn` and `gi` send the selected text to Vim/Nvim for editing in NORMAL or INSERT mode, respectively
 
 ## ✏️ Insert Mode
@@ -91,7 +89,9 @@ The mode follows the focus. Move from a text app to a file explorer and NORMAL b
 | `ESC`               | Goes to the app, e.g. to close a menu              |
 
 - That is for apps set to `navigate`. If you entered NAVIGATE by hand in another app, `h` and `l` are the left and right arrow keys and `SPACE` is a plain space, for menus and checkboxes
-- `SPACE` starts a selection that stays while you move: go to the next item with `hjkl` or an arrow key and press `SPACE` again. `y`, `x`, `d` or `ESC` ends it, and so does a mouse click or moving the focus to another window; `v` ends the same way. In a grid, down is the row below
+- NAVIGATE presses the explorer's own shortcuts, so keep their defaults: `Alt+Up` (parent folder), `Return` (open), `F2` (rename), `Ctrl+F` (search), `Delete` (trash), `Ctrl+C`/`X`/`V`, and `Ctrl+Space` with `Ctrl+Up`/`Down` (select one by one). If you remapped one in your explorer, that key does nothing or does something else
+- `SPACE` starts a selection that stays while you move: go to the next item with `hjkl` or an arrow key and press `SPACE` again. `y`, `x`, `p`, `d` or `ESC` ends it, and so does a mouse click or moving the focus to another window; `v` ends the same way. In a grid, down is the row below
+- While selecting, the submap is `NAV-SELECT` (`SPACE`) or `NAV-VISUAL` (`v`). There `h` and `l` move left and right, and `RETURN`, `-`, `BACKSPACE`, `r`, `/`, `i` and `:` do nothing
 - After `p` the pasted files are selected, and `SPACE` keeps them. To start a new selection, move first
 - `y`, `x`, `p` and `d` act on the first press, so pressing `d` twice can trash two files
 - `ESC` after `v` or `SPACE` ends the selecting but keeps the files selected, so `d` still acts on all of them; the next motion clears the selection
@@ -119,7 +119,7 @@ Some popups share the keyboard with the window behind them, and Hyprland does no
 
 | Key | Description          |
 | --- | -------------------- |
-| `:` | Insert before cursor |
+| `:` | Enter command mode   |
 
 Press `:` from NORMAL or NAVIGATE mode to enter COMMAND mode.
 
@@ -204,7 +204,7 @@ Press `Tab` to complete. With [fzf](https://github.com/junegunn/fzf) installed, 
 | `:%s`, `:s`   | Open native find/replace dialog (Ctrl+H) |
 
 > [!NOTE]
-> `%s` only opens the native find/replace dialog. Implementing a scripted find/replace is not only unreliable but also less efficient and could break formatting. You may need to [TAB] through the interface or [drive the mouse cursor with your keyboard](https://github.com/uhs-robert/hyprvim/tree/main/extras/wl-kbptr) to complete the operation.
+> `%s` only opens the native find/replace dialog. Implementing a scripted find/replace is not only unreliable but also less efficient and could break formatting. You may need to [TAB] through the interface or [drive the mouse cursor with your keyboard](https://git.sr.ht/~brocellous/wl-kbptr) to complete the operation.
 
 ### Command Examples
 

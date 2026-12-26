@@ -915,7 +915,7 @@ end
 
 -- stylua: ignore start
 local HELP_INTRO = table.concat({
-  "Press `:` in NORMAL mode, type a command and press Enter. `Escape` dismisses the bar and `Up` recalls earlier commands.",
+  "Press `:` in NORMAL or NAVIGATE mode, type a command and press Enter. `Escape` dismisses the bar and `Up` recalls earlier commands.",
   "",
   "- **Tab completes.** With [fzf](https://github.com/junegunn/fzf) installed it opens a searchable menu of commands and what they do; search matches descriptions too, so `close` finds `:q` and `:only`. Without fzf, Tab cycles matches.",
   "- **Arguments complete too.** Tab after a command offers its values: open windows and workspaces, monitors, layouts, the current value and range of any `:set` option.",
