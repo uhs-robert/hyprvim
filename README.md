@@ -42,7 +42,7 @@ Built on Hyprland’s native submap system, uses standard GUI application keyboa
 - **🧭 Navigation** - Character (`hjkl`), word (`w/b/e`), line (`0/$`), paragraph (`{}`), page (`Ctrl+d/u`), document (`gg/G`)
 - **✂️ Operators** - Delete (`d`), change (`c`), yank (`y`) with motion and text object support
 - **📝 Text Objects** - Inner/around word (`iw/aw`), inner/around paragraph (`ip/ap`)
-- **🔢 Count Support** - Repeat any motion or operator (e.g., `5j`, `3dw`, `2yw`)
+- **🔢 Count Support** - Repeat motions, and operators on words and text objects (e.g., `5j`, `3dw`, `2yiw`)
 - **📌 Marks** - Save and jump to positions across workspaces/monitors (`m{mark}`, `` `{mark} ``, `''` for last window)
 - **📋 Registers** - Multi-clipboard with named (`"a-z`) and special registers (`"0`, `"_`, `"/`)
 - **🔍 Find/Search** - Interactive search (`/`, `?`, `f`, `t`, `*`, `#`) with next/previous (`n/N`)
