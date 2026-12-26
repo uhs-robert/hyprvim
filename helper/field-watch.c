@@ -43,7 +43,6 @@ struct watcher {
   struct wl_seat *seat;
   struct zwp_input_method_manager_v2 *manager;
   bool is_slot_taken;
-  bool next_has_field; /* counts from the next `done` event on */
   bool has_field;
   int64_t lost_at_ms;
   bool reported_field;
@@ -59,12 +58,15 @@ static int64_t now_ms(void) {
 
 static void on_activate(void *data, struct zwp_input_method_v2 *input_method) {
   (void)input_method;
-  ((struct watcher *)data)->next_has_field = true;
+  ((struct watcher *)data)->has_field = true;
 }
 
+/* Does not wait for the `done` that the protocol asks for, because Hyprland can leave it out when an app dies. */
 static void on_deactivate(void *data, struct zwp_input_method_v2 *input_method) {
   (void)input_method;
-  ((struct watcher *)data)->next_has_field = false;
+  struct watcher *watcher = data;
+  watcher->has_field = false;
+  watcher->lost_at_ms = now_ms();
 }
 
 static void ignore_surrounding_text(void *data, struct zwp_input_method_v2 *input_method, const char *text,
@@ -80,11 +82,8 @@ static void ignore_content_type(void *data, struct zwp_input_method_v2 *input_me
   (void)data, (void)input_method, (void)hint, (void)purpose;
 }
 
-static void on_done(void *data, struct zwp_input_method_v2 *input_method) {
-  (void)input_method;
-  struct watcher *watcher = data;
-  if (watcher->has_field && !watcher->next_has_field) watcher->lost_at_ms = now_ms();
-  watcher->has_field = watcher->next_has_field;
+static void ignore_done(void *data, struct zwp_input_method_v2 *input_method) {
+  (void)data, (void)input_method;
 }
 
 static void on_unavailable(void *data, struct zwp_input_method_v2 *input_method) {
@@ -98,7 +97,7 @@ static const struct zwp_input_method_v2_listener input_method_listener = {
     .surrounding_text = ignore_surrounding_text,
     .text_change_cause = ignore_text_change_cause,
     .content_type = ignore_content_type,
-    .done = on_done,
+    .done = ignore_done,
     .unavailable = on_unavailable,
 };
 
