@@ -18,14 +18,28 @@
         let
           pkgs = import nixpkgs { inherit system; };
 
-          hyprvim = pkgs.stdenvNoCC.mkDerivation {
+          hyprvim = pkgs.stdenv.mkDerivation {
             pname = "hyprvim";
             version = "unstable";
 
             src = self;
 
+            nativeBuildInputs = [
+              pkgs.pkg-config
+              pkgs.util-linux
+              pkgs.wayland-scanner
+            ];
+            buildInputs = [ pkgs.wayland ];
+
             dontConfigure = true;
-            dontBuild = true;
+
+            buildPhase = ''
+              runHook preBuild
+
+              sh scripts/hyprvim-field-watch build
+
+              runHook postBuild
+            '';
 
             installPhase = ''
               runHook preInstall

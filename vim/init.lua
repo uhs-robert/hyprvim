@@ -12,6 +12,7 @@
 local lib      = require("hyprvim.vim.lib") ---@class VimLib
 local exit = require("hyprvim.vim.exit")
 local focus = require("hyprvim.vim.focus") ---@class VimFocus
+local field = require("hyprvim.vim.field") ---@class VimField
 local layers = require("hyprvim.vim.layers") ---@class VimLayers
 local features = require("hyprvim.vim.features") ---@class VimFeatures
 local commands = require("hyprvim.vim.commands") ---@class VimCommands
@@ -34,6 +35,7 @@ local Vim = {
   setup       = setup,
   exit        = exit,
   focus       = focus,
+  field       = field,
   layers      = layers,
   -- lib
   count       = lib.count,

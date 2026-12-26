@@ -1,0 +1,161 @@
+#!/bin/sh
+# scripts/hyprvim-field-watch
+# Build and supervise helper/field-watch.c, which reports text field focus to vim/field.lua.
+#
+# Usage: hyprvim-field-watch build
+#        hyprvim-field-watch run <instance_dir> <token>
+#   build:        compile the helper if this source has no build yet; for packages
+#   run:          build if needed, then keep one helper running for this Hyprland instance
+#   instance_dir: runtime directory of this Hyprland instance; its `owner` file names the token that may run.
+#                 HyprVim stops a helper by changing or removing that file, so nothing is ever stopped by pid.
+
+op="$1"
+instance_dir="$2"
+token="$3"
+source_dir="$(cd "$(dirname "$0")/.." && pwd)/helper"
+build_dir="$source_dir/build"
+
+# Exit status of the helper, see enum exit_status in field-watch.c
+NOT_WANTED=0
+SLOT_TAKEN=3
+
+MAX_QUICK_RESTARTS=3
+STABLE_AFTER_S=60
+# A reload can come while the one before still compiles.
+LOCK_WAIT_S=60
+
+log() {
+  echo "field-watch: $1" >&2
+  [ "$op" = "run" ] && command -v logger >/dev/null 2>&1 && logger -t hyprvim "field-watch: $1"
+}
+
+# Notify about a problem once per Hyprland session, not on every reload.
+notify_once() {
+  marker="$instance_dir/notified-$1" body="$2"
+  log "$body"
+  [ -e "$marker" ] && return
+  : >"$marker"
+  notify-send -u critical "HyprVim" "$body" 9>&- 2>/dev/null ||
+    hyprctl notify 3 15000 'rgb(D9534F)' "HyprVim - $body" 9>&- >/dev/null
+}
+
+# The build is named after its source. An update therefore gets a new one, and never overwrites a helper that runs.
+binary_for() {
+  echo "$build_dir/field-watch-$(cat "$1/field-watch.c" "$1/input-method-unstable-v2.xml" | cksum | tr ' ' '-')"
+}
+
+# Name what a build needs and this system lacks.
+missing_tools() {
+  for tool in cc pkg-config wayland-scanner; do
+    command -v "$tool" >/dev/null 2>&1 || printf '%s ' "$tool"
+  done
+  command -v pkg-config >/dev/null 2>&1 && ! pkg-config --exists wayland-client && printf 'wayland-client '
+}
+
+compile() {
+  # A copy, because an update can replace the source meanwhile.
+  cp "$source_dir/field-watch.c" "$source_dir/input-method-unstable-v2.xml" "$1" &&
+    wayland-scanner client-header "$1/input-method-unstable-v2.xml" "$1/input-method-client.h" &&
+    wayland-scanner private-code "$1/input-method-unstable-v2.xml" "$1/input-method.c" &&
+    cc -O2 -Wall -Wextra -o "$1/field-watch" "$1/field-watch.c" "$1/input-method.c" \
+      $(pkg-config --cflags --libs wayland-client) &&
+    mv "$1/field-watch" "$(binary_for "$1")"
+}
+
+# Set $binary to the helper for the current source, or $build_problem.
+ensure_built() {
+  binary=$(binary_for "$source_dir")
+  [ -x "$binary" ] && return
+  missing=$(missing_tools)
+  if [ -n "$missing" ]; then
+    build_problem="Missing: ${missing% }."
+    return 1
+  fi
+  build_problem="Could not write to $build_dir."
+  mkdir -p "$build_dir" && [ -w "$build_dir" ] || return
+  (
+    flock 8
+    [ -x "$binary" ] && exit
+    # Left by a build that was interrupted.
+    rm -rf "$build_dir"/tmp.*
+    work_dir=$(mktemp -d "$build_dir/tmp.XXXXXX") || exit
+    compile "$work_dir"
+    status=$?
+    rm -rf "$work_dir"
+    [ $status -eq 0 ] || exit $status
+    for old in "$build_dir"/field-watch-*; do
+      [ "$old" = "$binary" ] || rm -f "$old"
+    done
+  ) 8>"$build_dir/lock" && [ -x "$binary" ] && return
+  build_problem="The compiler failed${instance_dir:+, see $instance_dir/build.log}."
+  return 1
+}
+
+is_owner() { [ "$(cat "$instance_dir/owner" 2>/dev/null)" = "$token" ]; }
+
+# Tell HyprVim that no helper watches any more. Fails when this Hyprland is gone.
+report_gone() {
+  for _ in 1 2 3; do
+    is_owner || return
+    hyprctl eval "_hv_field_report('$token', $1, 0, false)" >/dev/null 2>&1 && return
+    sleep 1
+  done
+  return 1
+}
+
+supervise() {
+  # Hyprland has no display yet when it first loads the config. HyprVim calls again once it has.
+  [ -n "$WAYLAND_DISPLAY" ] || return
+  exec 9>"$instance_dir/lock"
+  if ! flock -w "$LOCK_WAIT_S" 9; then
+    log "the helper before this one did not end"
+    return
+  fi
+
+  run=1
+  quick_restarts=0
+  while is_owner; do
+    if ! ensure_built 2>"$instance_dir/build.log"; then
+      notify_once build "Could not build the text field helper for auto_insert. $build_problem"
+      return
+    fi
+    rm -f "$instance_dir/notified-build"
+
+    started_at=$(date +%s)
+    "$binary" "$instance_dir/owner" "$token" "$run"
+    status=$?
+    case $status in
+    "$NOT_WANTED") return ;;
+    "$SLOT_TAKEN")
+      notify_once slot "auto_insert is off: another input method such as fcitx or ibus is running."
+      return
+      ;;
+    esac
+
+    # A report from the helper that just ended can still be on its way. The higher run number outranks it.
+    run=$((run + 1))
+    report_gone "$run" || return
+    [ $(($(date +%s) - started_at)) -ge "$STABLE_AFTER_S" ] && quick_restarts=0
+    quick_restarts=$((quick_restarts + 1))
+    if [ "$quick_restarts" -gt "$MAX_QUICK_RESTARTS" ]; then
+      notify_once crash "The text field helper for auto_insert keeps stopping. Reload Hyprland to try again."
+      return
+    fi
+    log "the helper ended with status $status, restart $quick_restarts"
+    sleep "$quick_restarts"
+  done
+}
+
+case "$op" in
+build)
+  ensure_built || {
+    log "$build_problem"
+    exit 1
+  }
+  ;;
+run) supervise ;;
+*)
+  echo "usage: hyprvim-field-watch build | run <instance_dir> <token>" >&2
+  exit 2
+  ;;
+esac

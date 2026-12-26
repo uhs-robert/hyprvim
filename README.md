@@ -95,6 +95,7 @@ If you'd like an extra config added, raise a feature request or put one together
 | `quickshell` _(optional)_                      | Which-key HUD and prompt renderer (`frontend = "quickshell"`)   |
 | `jq` _(optional)_                              | Required by the which-key HUD and manual-install updater        |
 | `socat` _(optional)_                           | Required by the which-key HUD daemon                            |
+| C compiler and `pkg-config` _(optional)_       | Build the helper for `auto_insert` on git installs              |
 
 ### AUR Install (Coming Soon)
 
@@ -351,6 +352,7 @@ require("lua/plugins/hyprvim").setup({
   updates = {
     channel = "stable",         -- "stable" (latest release), "nightly" (git HEAD), "off", or a tag/commit SHA to pin
   },
+  auto_insert = false,          -- Groundwork, no visible effect yet; not with fcitx or ibus, see the Configuration guide
   enable_debug = false,
   max_count = 1000,
   -- close_handler = function(addresses, kill) ... end,  -- replace HyprVim's window close behavior
