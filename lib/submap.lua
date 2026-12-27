@@ -19,6 +19,9 @@ local Submap = {
   --- hand, or no INSERT.
   --- @type "awaited"|"focused"|nil
   insert_for_field = nil,
+  --- Whether the focus went to an app where that field cannot end INSERT, and has not been back.
+  --- @type boolean
+  is_away_from_field = false,
 }
 
 --- @class SubmapContext
@@ -147,7 +150,7 @@ local function track(name)
   is_lone_picker = Submap.kind(name) == "picker" and (Submap.current == "reset" or is_lone_picker)
   Submap.previous = Submap.current
   Submap.current = name
-  Submap.insert_for_field = nil
+  Submap.insert_for_field, Submap.is_away_from_field = nil, false
 end
 
 ---Whether a mode that the focus started has no place in the app.
@@ -178,6 +181,10 @@ local function fit(name)
   if app.mode == "normal" and kind == "navigate" and fitted_to == "navigate" then return "NORMAL" end
   return name
 end
+
+--- Whether NAVIGATE is what follows INSERT in the focused app. In a text app it can be NORMAL.
+--- @return boolean
+function Submap.returns_to_navigate() return fit("NAVIGATE") == "NAVIGATE" end
 
 --- Record the focused app as the one the named mode suits. INSERT and the pickers leave the record alone, so it still
 --- describes the mode they return to.
@@ -280,8 +287,6 @@ end
 function Submap.refit()
   local active = Submap.active()
   if not Submap.registry[active] then return end
-  -- In this app the end of INSERT would be NORMAL, whose keys would edit the text that may be typed by then.
-  if Submap.insert_for_field and fit("NAVIGATE") ~= "NAVIGATE" then Submap.insert_for_field = nil end
   if fit(active) == active then return remember_fit(active) end
   Submap.enter(active)
 end

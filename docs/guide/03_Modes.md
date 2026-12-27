@@ -89,7 +89,8 @@ Set [`auto_insert = true`](01_Configuration.md#auto_insert) and HyprVim follows 
 - `ESC` goes to the app, so one press closes a dialog. Thunar's path bar keeps the focus on `ESC`, so there you stay in INSERT until you press `ENTER` or click on the files
 - An INSERT you entered with `i` is yours: no field ends it, and `ESC` returns to NAVIGATE
 - Nothing else changes. A field never turns HyprVim on, and NORMAL, VISUAL, the mark and register menus, prompts and apps set to `off` ignore it. If you start NAVIGATE by hand while a field has the focus, it stays NAVIGATE until you press `i`
-- If a field closes while a launcher is open, you can be left in INSERT. One `ESC` returns to NAVIGATE. The same goes for the rare case that the helper program stops
+- If you go from such a field to a text app and back, INSERT stays on in the text app, and NAVIGATE is back once the field has lost the focus
+- If a field closes while a launcher is open, or the helper program stops, you can be left in INSERT. One `ESC` then returns to NAVIGATE. If INSERT comes on at every window switch instead and `ESC` does not end it, the helper was killed outright: reload Hyprland
 
 It relies on what the app tells Hyprland, so it is a best effort. Look at the mode before you type where it is known to fall short:
 
@@ -97,7 +98,8 @@ It relies on what the app tells Hyprland, so it is a best effort. Look at the mo
 - The switch takes a moment, usually less than 0.1 seconds but up to about 0.3 for a dialog or on a busy machine. A `d` typed right after you open a dialog with the mouse can still trash a file
 - A right-click menu over a text field is not reported, so HyprVim stays in INSERT there
 - The file name field in Chromium's save dialog is not reported. Press `i` first
-- LibreOffice Calc counts the whole sheet as a text field, and Writer does the same with a document and its menus. A NAVIGATE you started by hand in another window becomes INSERT when you switch to them. Terminals do this too
+- LibreOffice Calc counts the whole sheet as a text field, and Writer does the same with a document and its menus. A NAVIGATE you started by hand in another window becomes INSERT when you switch to them. Terminals do this too. The field never closes there, so `ESC` keeps going to the app: press `SUPER + V` to leave INSERT, which turns HyprVim off
+- A text field that gets the focus behind a popup, in the same window, can stay in NAVIGATE once the popup closes. Press `i` there
 - X11 apps that run through XWayland are not expected to report anything, so they work as without the setting
 - Of the file managers only Thunar is tested. If another one opens in INSERT and stays there, turn the setting off and [report it](https://github.com/uhs-robert/hyprvim/issues)
 
