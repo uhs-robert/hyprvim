@@ -89,7 +89,7 @@ Set [`auto_insert = true`](01_Configuration.md#auto_insert) and HyprVim follows 
 - `ESC` goes to the app, so one press closes a dialog. Thunar's path bar keeps the focus on `ESC`, so there you stay in INSERT until you press `ENTER` or click on the files
 - An INSERT you entered with `i` is yours: no field ends it, and `ESC` returns to NAVIGATE
 - Nothing else changes. A field never turns HyprVim on, and NORMAL, VISUAL, the mark and register menus, prompts and apps set to `off` ignore it. If you start NAVIGATE by hand while a field has the focus, it stays NAVIGATE until you press `i`
-- If you go from such a field to a text app and back, INSERT stays on in the text app, and NAVIGATE is back once the field has lost the focus
+- In a session you started with a shortcut, going from such a field to a text app keeps INSERT on there. When you come back, NAVIGATE returns once the field has lost the focus. A session that `start = "focus"` began ends in the text app instead
 - If a field closes while a launcher is open, or the helper program stops, you can be left in INSERT. One `ESC` then returns to NAVIGATE. If INSERT comes on at every window switch instead and `ESC` does not end it, the helper was killed outright: reload Hyprland
 
 It relies on what the app tells Hyprland, so it is a best effort. Look at the mode before you type where it is known to fall short:
