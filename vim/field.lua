@@ -24,6 +24,14 @@ local token = nil
 ---Run of the latest accepted report. It grows when a helper ends before HyprVim stops it.
 local last_run = 0
 
+---Whether `has_focus` comes from a report. After the end of a helper it is only a guess until the next one reports.
+local is_focus_known = false
+
+---No helper watches, so a field can have the focus unseen.
+local function forget_focus()
+  Field.has_focus, is_focus_known = false, false
+end
+
 ---Whether another window got the focus behind a layer, and the field in it still has to be looked at.
 local is_window_unchecked = false
 
@@ -62,7 +70,7 @@ local function resume_insert()
   Submap.is_away_from_field = false
   if Field.has_focus then
     Submap.insert_for_field = "focused"
-  elseif Submap.insert_for_field == "focused" then
+  elseif Submap.insert_for_field == "focused" and is_focus_known then
     Submap.enter("NAVIGATE")
   end
 end
@@ -93,10 +101,13 @@ local function on_report(from, run, has_focus)
   if from ~= token or run < last_run then return end
   -- A run starts with a gain, so this means that the helper ended. The field may still have the focus, and its INSERT stays.
   local has_helper_ended = run > last_run and not has_focus
-  local is_change = has_focus ~= Field.has_focus
   last_run = run
-  Field.has_focus = has_focus
-  if is_change and not has_helper_ended then (has_focus and on_gained or on_lost)() end
+  if has_helper_ended then return forget_focus() end
+  -- The end can be reported twice, by the helper and by the script that supervises it.
+  if has_focus == Field.has_focus then return end
+  Field.has_focus, is_focus_known = has_focus, true
+  local react = has_focus and on_gained or on_lost
+  react()
 end
 
 ---@param problem string
@@ -108,13 +119,13 @@ end
 ---Stop the helper. It watches the owner file and ends when that no longer names it.
 local function stop_helper()
   token = nil
-  Field.has_focus = false
+  forget_focus()
   os.remove(owner_file)
 end
 
 ---Start a helper in place of any earlier one.
 local function start_helper()
-  Field.has_focus = false
+  forget_focus()
   last_run = 0
   token = string.format("%d-%d", os.time(), math.random(0, 2 ^ 31 - 1))
   os.execute("mkdir -p -m 700 " .. sh_escape(instance_dir))
