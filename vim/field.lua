@@ -36,20 +36,42 @@ local function enter_insert()
   Submap.enter("INSERT", { for_field = "focused" })
 end
 
+---Whether a field can act on the active INSERT. In a text app NORMAL would follow it, whose keys would edit the text that
+---may be typed by then, so there it waits for the way back.
+---@param claim "awaited"|"focused"
+---@return boolean
+local function is_insert_for_field(claim) return Submap.insert_for_field == claim and Submap.returns_to_navigate() end
+
 local function on_gained()
-  if Submap.insert_for_field == "awaited" and not Submap.is_held() then Submap.insert_for_field = "focused" end
+  if is_insert_for_field("awaited") and not Submap.is_held() then Submap.insert_for_field = "focused" end
   enter_insert()
 end
 
 local function on_lost()
-  if Submap.insert_for_field ~= "focused" or Submap.is_held() or Submap.active() ~= "INSERT" then return end
+  if not is_insert_for_field("focused") or Submap.is_held() or Submap.active() ~= "INSERT" then return end
   Submap.enter("NAVIGATE")
+end
+
+---Take up an INSERT that a field started again after a visit to a text app, where the reports did not count.
+local function resume_insert()
+  if not Submap.returns_to_navigate() then
+    Submap.is_away_from_field = true
+    return
+  end
+  if not Submap.is_away_from_field or Submap.is_held() or Submap.active() ~= "INSERT" then return end
+  Submap.is_away_from_field = false
+  if Field.has_focus then
+    Submap.insert_for_field = "focused"
+  elseif Submap.insert_for_field == "focused" then
+    Submap.enter("NAVIGATE")
+  end
 end
 
 ---Treat a field in the window that just got the focus as gained. A move from one field to the next sends no report. If
 ---the field was in the window before, its loss follows and brings NAVIGATE back.
 function Field.check_new_window()
   is_window_unchecked = Submap.is_held()
+  if Submap.insert_for_field then return resume_insert() end
   if Field.has_focus then enter_insert() end
 end
 
@@ -60,7 +82,7 @@ end
 
 ---Whether Escape belongs to the app, which closes a dialog or a completion with it. The loss of the field then ends INSERT.
 ---@return boolean
-function Field.takes_escape() return Field.has_focus and Submap.insert_for_field == "focused" end
+function Field.takes_escape() return Field.has_focus and is_insert_for_field("focused") end
 
 ---Called by the helper through `hyprctl eval`. Drops what an earlier helper still had on its way when it ended. Reports of
 ---one helper cannot overtake each other: it waits for each call, and Hyprland drops a call that timed out.
