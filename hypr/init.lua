@@ -21,6 +21,27 @@ local function active_address()
   return win and { win.address } or {}
 end
 
+---Whether a shortcut would leave the text field it is meant for. In a one-line field of a file explorer Up and Down move
+---the focus to the files, and the next edit would act on those.
+---@param key string
+---@return boolean
+local function leaves_field(key)
+  local name = key:upper()
+  if name ~= "UP" and name ~= "DOWN" then return false end
+  return Submap.kind(Submap.current) == "text" and Submap.is_in_explorer_field()
+end
+
+---Drop a whole sequence when one of its keys would leave the field: the rest of it would still move the caret or change
+---the selection.
+---@param shortcuts {[1]: string, [2]: string, [3]?: string}[]
+---@return {[1]: string, [2]: string, [3]?: string}[]
+local function unless_leaves_field(shortcuts)
+  for _, s in ipairs(shortcuts) do
+    if leaves_field(s[2]) then return {} end
+  end
+  return shortcuts
+end
+
 --- @class HyprVimHyprland
 local Hyprland = {}
 
@@ -28,6 +49,7 @@ local Hyprland = {}
 --- @param key string key name ("RIGHT", "HOME", "c", etc.)
 --- @param window? string target window (default: activewindow)
 function Hyprland.send(mods, key, window)
+  if leaves_field(key) then return end
   hl.dispatch(hl.dsp.send_shortcut({ mods = mods, key = key, window = window or "activewindow" }))
 end
 
@@ -43,6 +65,7 @@ end
 --- @param delay_ms  integer|nil  ms between each key (default 20)
 --- @param cb        fun()|nil    called ~delay_ms after last key fires
 function Hyprland.send_batch(shortcuts, delay_ms, cb)
+  shortcuts = unless_leaves_field(shortcuts)
   local delay = (delay_ms or DEFAULT_DELAY_MS) / 1000
   local parts = {}
   for _, s in ipairs(shortcuts) do
@@ -54,7 +77,7 @@ function Hyprland.send_batch(shortcuts, delay_ms, cb)
     )
   end
   local cmd = table.concat(parts, string.format(" && sleep %.3f && ", delay))
-  hl.dispatch(hl.dsp.exec_cmd(cmd))
+  if #parts > 0 then hl.dispatch(hl.dsp.exec_cmd(cmd)) end
   if cb then hl.timer(cb, { timeout = (delay_ms or DEFAULT_DELAY_MS) * #shortcuts, type = "oneshot" }) end
 end
 
@@ -64,6 +87,7 @@ end
 --- @param shortcuts {[1]: string, [2]: string, [3]?: string}[] entries as {mods, key[, window]}
 --- @param cb        fun()|nil called shortly after the batch fires
 function Hyprland.send_burst(shortcuts, cb)
+  shortcuts = unless_leaves_field(shortcuts)
   local parts = {}
   for _, s in ipairs(shortcuts) do
     parts[#parts + 1] = string.format(
@@ -73,7 +97,7 @@ function Hyprland.send_burst(shortcuts, cb)
       s[3] or "activewindow"
     )
   end
-  hl.dispatch(hl.dsp.exec_cmd("hyprctl --batch " .. sh_escape(table.concat(parts, " ; "))))
+  if #parts > 0 then hl.dispatch(hl.dsp.exec_cmd("hyprctl --batch " .. sh_escape(table.concat(parts, " ; ")))) end
   if cb then hl.timer(cb, { timeout = 50, type = "oneshot" }) end
 end
 

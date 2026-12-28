@@ -26,6 +26,13 @@ local function send_all_n(pair)
   Hypr.send_batch(cmds)
 end
 
+---Open a line and enter INSERT. Does nothing in a file explorer's text field, where Return confirms a rename dialog.
+---@param keys {[1]: string, [2]: string}[]
+local function open_line(keys)
+  if Submap.is_in_explorer_field() then return vim.count.clear() end
+  Hypr.send_batch(keys, nil, function() Submap.enter("INSERT") end)
+end
+
 -- ── Marks ─────────────────────────────────────────────────────────────────────
 -- stylua: ignore start
 local function set_mark()  vim.marks.set_after("NORMAL") Submap.enter("SET-MARK") end
@@ -37,10 +44,10 @@ local function insert_at_cursor() Submap.enter("INSERT") end
 local function insert_after()     Submap.enter("INSERT") send("", "RIGHT") end
 local function insert_eol()       Submap.enter("INSERT") send("", "END") end
 local function insert_bol()       Submap.enter("INSERT") send("", "HOME") end
-local function open_below()    Hypr.send_batch({ { "", "END" }, { "", "Return" } }, nil, function() Submap.enter("INSERT") end) end
-local function open_above()    Hypr.send_batch({ { "", "HOME" }, { "", "Return" }, { "", "Up" } }, nil, function() Submap.enter("INSERT") end) end
-local function open_below_se() Hypr.send_batch({ { "", "END" }, { "SHIFT", "Return" } }, nil, function() Submap.enter("INSERT") end) end
-local function open_above_se() Hypr.send_batch({ { "", "HOME" }, { "SHIFT", "Return" }, { "", "Up" } }, nil, function() Submap.enter("INSERT") end) end
+local function open_below()    open_line({ { "", "END" }, { "", "Return" } }) end
+local function open_above()    open_line({ { "", "HOME" }, { "", "Return" }, { "", "Up" } }) end
+local function open_below_se() open_line({ { "", "END" }, { "SHIFT", "Return" } }) end
+local function open_above_se() open_line({ { "", "HOME" }, { "SHIFT", "Return" }, { "", "Up" } }) end
 
 -- ── Change / delete / paste / indent ─────────────────────────────────────────
 local function change_eol()

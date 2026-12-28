@@ -14,6 +14,7 @@ local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local Clipboard = require("hyprvim.lib.clipboard") ---@class Clipboard
 local Find = require("hyprvim.vim.features.find") ---@class Find
 local Utils = require("hyprvim.lib.utils") ---@class HyprVimUtils
+local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 
 --- @class Registers
 --- @field enter_registers fun()  enter the REGISTERS submap
@@ -195,6 +196,7 @@ function Registers.handle_delete(return_mode)
   -- Black hole: capture clipboard before delete, delete, restore clipboard.
   if reg == "_" then
     Clipboard.read_async(50, function(backup)
+      if not Submap.may_edit() then return end
       Hypr.send("CTRL", "x")
       -- 200ms (matching the read delay below)
       hl.timer(function()
@@ -205,6 +207,7 @@ function Registers.handle_delete(return_mode)
     return
   end
 
+  if not Submap.may_edit() then return end
   Hypr.send("CTRL", "x")
 
   Clipboard.read_async(200, function(content)
@@ -254,6 +257,7 @@ function Registers.handle_paste(mods, key, return_mode, count)
     end
     -- 150ms lets wl-copy settle before the paste lands.
     hl.timer(function()
+      if not Submap.may_edit() then return end
       Hypr.send_batch(shortcuts, 20, function() Hypr.switch_mode(return_mode) end)
     end, { timeout = 150, type = "oneshot" })
   end)

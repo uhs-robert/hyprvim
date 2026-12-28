@@ -4,6 +4,7 @@
 local VimCount = require("hyprvim.vim.lib.count") ---@class VimCount
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local Window = require("hyprvim.hypr.window") ---@class HyprVimWindow
+local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local sc = require("hyprvim.vim.lib.motion.shortcuts")
 
 --- @class VimMotion
@@ -50,6 +51,8 @@ end
 function VimMotion.send(key, opts)
   opts = opts or {}
   local n = opts.count or VimCount.get()
+  -- File explorers take Ctrl+Z themselves, also in a text field, and undo the last file operation.
+  if key == "u" and Submap.is_in_explorer_field() then return end
 
   if Window.is_terminal() and not opts.force_gui then
     local tmods, tkey = split_key(key)

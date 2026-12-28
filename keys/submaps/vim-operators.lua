@@ -81,7 +81,15 @@ local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
       end
     end
     local word = obj(SEL.inner_word, SEL.next_word, on_word)
-    local para = obj(SEL.inner_para, SEL.next_para, on_para)
+    local select_para = obj(SEL.inner_para, SEL.next_para, on_para)
+    local function para()
+      if not Submap.is_in_explorer_field() then return select_para() end
+      -- No Up or Down is sent there, so the operator would act on text that was selected before, such as the name in a
+      -- rename dialog. Cancel it, as vim does when it finds no text object.
+      count.clear()
+      reg.clear_pending()
+      Submap.enter("NORMAL")
+    end
     -- stylua: ignore start
     local rows = {
       { "w",         word, "Word" },
@@ -143,6 +151,13 @@ local function del(after)
   return function() reg.handle_delete(after) end
 end
 
+local function delete_line()
+  if not Submap.may_edit() then return end
+  del("NORMAL")()
+  send("", "BackSpace")
+  send("", "DOWN")
+end
+
 Submap.define({
   name = "DELETE",
   operator = true,
@@ -158,7 +173,7 @@ Submap.define({
       { "SHIFT + e", word_end_then(del("NORMAL")) },
       { "b",         sel_then(SEL.prev_word, del("NORMAL")), "Prev word" },
       { "SHIFT + b", sel_then(SEL.prev_word, del("NORMAL")) },
-      { "d",         seq_then(SEL.line, function() del("NORMAL")() send("", "BackSpace") send("", "DOWN") end), "Delete line" },
+      { "d",         seq_then(SEL.line, delete_line), "Delete line" },
       { "SHIFT + 4", sel1_then(SEL.to_eol, del("NORMAL")), "End of line"   },
       { "SHIFT + 6", sel1_then(SEL.to_bol, del("NORMAL")), "Start of line" },
       { "0",         sel1_then(SEL.to_bol, del("NORMAL")), "Start of line" },
@@ -229,6 +244,13 @@ local function yank(after, collapse)
   return function() reg.handle_yank("CTRL", "c", { return_mode = after, collapse = collapse }) end
 end
 
+local function yank_line()
+  -- No Down is sent there, so nothing else would end the selection.
+  local needs_collapse = Submap.is_in_explorer_field()
+  yank("NORMAL", needs_collapse)()
+  if Submap.may_edit() then send("", "DOWN") end
+end
+
 Submap.define({
   name = "YANK",
   operator = true,
@@ -244,7 +266,7 @@ Submap.define({
       { "SHIFT + w", sel_then(SEL.next_word, yank("NORMAL")) },
       { "SHIFT + e", word_end_then(yank("NORMAL")) },
       { "SHIFT + b", sel_then(SEL.prev_word, yank("NORMAL")) },
-      { "y",         seq_then(SEL.line, function() yank("NORMAL", false)() send("", "DOWN") end), "Yank line" },
+      { "y",         seq_then(SEL.line, yank_line), "Yank line" },
       { "SHIFT + 4", sel1_then(SEL.to_eol, yank("NORMAL")), "End of line"   },
       { "0",         sel1_then(SEL.to_bol, yank("NORMAL")), "Start of line" },
       { "SHIFT + 6", sel1_then(SEL.to_bol, yank("NORMAL")), "Start of line" },

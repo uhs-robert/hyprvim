@@ -24,11 +24,17 @@ local class_to_start = nil
 
 local DEFER_MS = 1
 
----Exit vim mode for an app that refuses it, dropping whatever a half-typed command left behind.
-function Focus.leave_vim()
+---Forget whatever a half-typed command left behind.
+function Focus.drop_command()
   require("hyprvim.vim.lib.count").clear()
   require("hyprvim.vim.features.registers").clear_pending()
   require("hyprvim.vim.features.marks").clear_after()
+  require("hyprvim.vim.lib.line_motion").reset()
+end
+
+---Exit vim mode for an app that refuses it.
+function Focus.leave_vim()
+  Focus.drop_command()
   require("hyprvim.vim.exit")()
 end
 
@@ -84,9 +90,13 @@ local function on_window_active()
     class_to_start = is_due and win.class or nil
     if is_due then start_navigate_soon() end
   end
-  if not spec then return end
+  if not spec then return Field.follow_window() end
 
-  if App.is_off() or Submap.is_out_of_place() then return Focus.leave_vim() end
+  if App.is_off() or Submap.is_out_of_place() then
+    Focus.leave_vim()
+    return Field.follow_window()
+  end
+  -- Before `Field` takes its field to be in this window: that can still be the last window's, and NORMAL would stay on.
   if spec.on_other_window then
     Submap.enter(spec.on_other_window)
   else

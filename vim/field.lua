@@ -1,7 +1,7 @@
 -- vim/field.lua
--- Swaps NAVIGATE for INSERT while a text field has the focus, from the reports of a helper program
--- (scripts/hyprvim-field-watch). A report can be late, wrong or missing, so whatever is unsure ends in INSERT: the keys of
--- NAVIGATE would edit the field or trash a file.
+-- Swaps NAVIGATE for INSERT while a text field has the focus, and ends NORMAL with the field, from the reports of a helper
+-- program (scripts/hyprvim-field-watch). A report can be late, wrong or missing, so whatever is unsure ends in INSERT: the
+-- keys of NAVIGATE would edit the field or trash a file, and those of NORMAL would act on every file.
 
 local Config = require("hyprvim.config") ---@class HyprVimConfigModule
 local Utils = require("hyprvim.lib.utils") ---@class HyprVimUtils
@@ -24,40 +24,107 @@ local token = nil
 ---Run of the latest accepted report. It grows when a helper ends before HyprVim stops it.
 local last_run = 0
 
----Whether `has_focus` comes from a report. After the end of a helper it is only a guess until the next one reports.
-local is_focus_known = false
-
----No helper watches, so a field can have the focus unseen.
-local function forget_focus()
-  Field.has_focus, is_focus_known = false, false
-end
-
 ---Whether another window got the focus behind a layer, and the field in it still has to be looked at.
 local is_window_unchecked = false
 
----Swap an active NAVIGATE, or one of its selecting modes, for INSERT.
-local function enter_insert()
+---NORMAL that has to come back with its field, because the field lost the focus to a layer or prompt.
+---@type { window: string|nil }|nil
+local waiting_normal = nil
+
+---How long after the layer or prompt the field may take to report itself. A later one is a new visit and starts in INSERT.
+local RETURN_MS = 500
+
+---@param class string
+---@return boolean
+local function is_own_window(class) return class:find("^hyprvim%-") ~= nil end
+
+---Take a field that has the focus to be in the focused window. A move from one field to the next sends no report. If the
+---field was in the window before, its loss follows.
+function Field.follow_window()
+  local win = hl.get_active_window()
+  -- HyprVim's own prompt is a visit that ends where it began.
+  if not win or is_own_window(win.class) then return end
+  Submap.field_window = Field.has_focus and win.address or nil
+  if waiting_normal and waiting_normal.window ~= win.address then waiting_normal = nil end
+end
+
+---End a mode that worked on a field, together with a half-typed command.
+---@param mode string
+---@param opts? { for_field?: "focused" }
+local function leave_text(mode, opts)
+  require("hyprvim.vim.focus").drop_command()
+  Submap.enter(mode, opts)
+end
+
+---No helper watches, so a field can have the focus unseen, and nothing would end NORMAL when it goes.
+local function forget_focus()
+  Field.has_focus, Submap.is_field_known, Submap.field_window = false, false, nil
+  if Submap.field_claim == "focused" and Submap.kind(Submap.active()) == "text" then
+    leave_text("INSERT", { for_field = "focused" })
+  end
+end
+
+---Swap an active NAVIGATE, or one of its selecting modes, for INSERT, or for the NORMAL that waits for this field.
+local function enter_field()
   if Submap.is_held() or Submap.kind(Submap.active()) ~= "navigate" then return end
   local win = hl.get_active_window()
   -- A NAVIGATE entered by hand in HyprVim's own terminals has nothing to type in.
-  if win and win.class:find("^hyprvim%-") then return end
-  Submap.enter("INSERT", { for_field = "focused" })
+  if win and is_own_window(win.class) then return end
+  local mode = waiting_normal and "NORMAL" or "INSERT"
+  waiting_normal = nil
+  Submap.enter(mode, { for_field = "focused" })
 end
 
----Whether a field can act on the active INSERT. In a text app NORMAL would follow it, whose keys would edit the text that
----may be typed by then, so there it waits for the way back.
+---Whether a field can act on the active mode. In a text app NORMAL would follow INSERT, and its keys would edit the text
+---that may be typed by then, so there INSERT waits for the way back.
 ---@param claim "awaited"|"focused"
 ---@return boolean
-local function is_insert_for_field(claim) return Submap.insert_for_field == claim and Submap.returns_to_navigate() end
+local function is_claimed(claim) return Submap.field_claim == claim and Submap.returns_to_navigate() end
 
 local function on_gained()
-  if is_insert_for_field("awaited") and not Submap.is_held() then Submap.insert_for_field = "focused" end
-  enter_insert()
+  Field.follow_window()
+  if is_claimed("awaited") and not Submap.is_held() then Submap.field_claim = "focused" end
+  enter_field()
 end
 
 local function on_lost()
-  if not is_insert_for_field("focused") or Submap.is_held() or Submap.active() ~= "INSERT" then return end
-  Submap.enter("NAVIGATE")
+  local window = Submap.field_window
+  if Submap.is_held() or Submap.is_suspended() then
+    if Submap.field_claim == "focused" and Submap.kind(Submap.current) == "text" then
+      waiting_normal = { window = window }
+      -- An edit that is under way will be skipped, and nothing else would end its operator mode.
+      if Submap.is_held() then leave_text("NORMAL") end
+    end
+    Submap.field_window = nil
+    return
+  end
+  Submap.field_window = nil
+  if not is_claimed("focused") then return end
+  local kind = Submap.kind(Submap.active())
+  if kind == "insert" or kind == "text" then leave_text("NAVIGATE") end
+end
+
+---Handler for `keybinds.submap`: once a mode is back after a layer or prompt, stop waiting for the field. When the field
+---was back first, stop at once, or a new visit within `RETURN_MS` would start in NORMAL.
+---@param name string|nil
+local function on_submap(name)
+  local waited_for = waiting_normal
+  if not waited_for or not Submap.registry[name] then return end
+  if Submap.kind(name) == "text" and Submap.is_in_field() then
+    waiting_normal = nil
+    return
+  end
+  hl.timer(function()
+    if waiting_normal == waited_for then waiting_normal = nil end
+  end, { timeout = RETURN_MS, type = "oneshot" })
+end
+
+---End a pending operator or selection on a click in a file explorer's field. The click can move the focus to the files, and
+---the next key would act on those before the loss of the field is reported.
+local function end_command_on_click()
+  local active = Submap.active()
+  if active == "NORMAL" or Submap.kind(active) ~= "text" or not Submap.is_in_explorer_field() then return end
+  leave_text("NORMAL")
 end
 
 ---Take up an INSERT that a field started again after a visit to a text app, where the reports did not count.
@@ -69,28 +136,24 @@ local function resume_insert()
   if not Submap.is_away_from_field or Submap.is_held() or Submap.active() ~= "INSERT" then return end
   Submap.is_away_from_field = false
   if Field.has_focus then
-    Submap.insert_for_field = "focused"
-  elseif Submap.insert_for_field == "focused" and is_focus_known then
+    Submap.field_claim = "focused"
+  elseif Submap.field_claim == "focused" and Submap.is_field_known then
     Submap.enter("NAVIGATE")
   end
 end
 
----Treat a field in the window that just got the focus as gained. A move from one field to the next sends no report. If
----the field was in the window before, its loss follows and brings NAVIGATE back.
+---Treat a field in the window that just got the focus as gained, see `Field.follow_window`.
 function Field.check_new_window()
   is_window_unchecked = Submap.is_held()
-  if Submap.insert_for_field then return resume_insert() end
-  if Field.has_focus then enter_insert() end
+  Field.follow_window()
+  if Submap.field_claim then return resume_insert() end
+  if Field.has_focus then enter_field() end
 end
 
 ---Look at the window that got the focus behind the layer that just closed.
 function Field.check_after_layer()
   if is_window_unchecked then Field.check_new_window() end
 end
-
----Whether Escape belongs to the app, which closes a dialog or a completion with it. The loss of the field then ends INSERT.
----@return boolean
-function Field.takes_escape() return Field.has_focus and is_insert_for_field("focused") end
 
 ---Called by the helper through `hyprctl eval`. Drops what an earlier helper still had on its way when it ended. Reports of
 ---one helper cannot overtake each other: it waits for each call, and Hyprland drops a call that timed out.
@@ -99,13 +162,13 @@ function Field.takes_escape() return Field.has_focus and is_insert_for_field("fo
 ---@param has_focus boolean
 local function on_report(from, run, has_focus)
   if from ~= token or run < last_run then return end
-  -- A run starts with a gain, so this means that the helper ended. The field may still have the focus, and its INSERT stays.
+  -- A run starts with a gain, so this means that the helper ended. The field may still have the focus.
   local has_helper_ended = run > last_run and not has_focus
   last_run = run
   if has_helper_ended then return forget_focus() end
   -- The end can be reported twice, by the helper and by the script that supervises it.
   if has_focus == Field.has_focus then return end
-  Field.has_focus, is_focus_known = has_focus, true
+  Field.has_focus, Submap.is_field_known = has_focus, true
   local react = has_focus and on_gained or on_lost
   react()
 end
@@ -145,6 +208,13 @@ function Field.start()
   -- Older versions have no `config.unload`, and without it a reload could not stop the helper.
   if not Bind.is_hyprland_57 then return warn("auto_insert needs Hyprland 0.57 or newer") end
   _G._hv_field_report = on_report
+  Bind.key(Bind.MOUSE_BUTTONS, end_command_on_click, nil, {
+    ignore_mods = true,
+    non_consuming = true,
+    transparent = true,
+    submap_universal = true,
+  })
+  hl.on("keybinds.submap", on_submap)
   hl.on("hyprland.start", start_helper)
   -- Hyprland keeps this Lua state when the new config has a syntax error, so the helper has to come back here as well.
   hl.on("config.reloaded", start_helper)

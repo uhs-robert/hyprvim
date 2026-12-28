@@ -277,7 +277,7 @@ Press `SUPER + V` (or your configured leader key + activation key) to enter **NO
 6. **Return to insert**: Press `i`, `a`, or other insert commands
 7. **Exit Vim mode**: Press `SUPER + V` again or `SUPER + ESC`
 
-In a file explorer, `SUPER + V` enters **NAVIGATE** mode instead. For a menu or a file dialog in any other app, press `SUPER + SHIFT + V`. With [`auto_insert`](./docs/guide/03_Modes.md#insert-in-text-fields) on, a text field that gets the focus in NAVIGATE switches to INSERT, and leaving it brings NAVIGATE back.
+In a file explorer, `SUPER + V` enters **NAVIGATE** mode instead. For a menu or a file dialog in any other app, press `SUPER + SHIFT + V`. With [`auto_insert`](./docs/guide/03_Modes.md#insert-and-normal-in-text-fields) on, a text field that gets the focus in NAVIGATE switches to INSERT, `ESC` there gives NORMAL, and leaving the field brings NAVIGATE back.
 
 > **📖 Learn more:** [Navigate mode guide](./docs/guide/03_Modes.md#-navigate-mode)
 

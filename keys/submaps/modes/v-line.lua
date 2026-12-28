@@ -20,6 +20,17 @@ local function normal() Submap.enter("NORMAL") end
 local function vline() Submap.enter("V-LINE") end
 local function visual() Submap.enter("VISUAL") end
 
+---Return an action that extends the selection by [count] lines or paragraphs. Does nothing in a file explorer's text
+---field: no Up or Down is sent there, and the Home and End around them would undo the selection.
+---@param extend fun(n: integer)
+---@return fun()
+local function by_count(extend)
+  return function()
+    local n = count.get()
+    if not Submap.is_in_explorer_field() then extend(n) end
+  end
+end
+
 local footer = common.footer()
 
 -- ---------------------------------------------------------------------------
@@ -54,10 +65,10 @@ Submap.define({
       -- Mode switches
       { "v", function() lm.reset() send("SHIFT", "HOME") visual() end, "Visual mode" },
       -- Motions
-      { "j",                    function() lm.down(count.get()) end,           "Down",           { repeating = true } },
-      { "k",                    function() lm.up(count.get()) end,             "Up",             { repeating = true } },
-      { "SHIFT + BRACKETLEFT",  function() lm.paragraph_up(count.get()) end,   "Prev paragraph" },
-      { "SHIFT + BRACKETRIGHT", function() lm.paragraph_down(count.get()) end, "Next paragraph" },
+      { "j",                    by_count(lm.down),           "Down",           { repeating = true } },
+      { "k",                    by_count(lm.up),             "Up",             { repeating = true } },
+      { "SHIFT + BRACKETLEFT",  by_count(lm.paragraph_up),   "Prev paragraph" },
+      { "SHIFT + BRACKETRIGHT", by_count(lm.paragraph_down), "Next paragraph" },
       { "CTRL + e",             function() motion.send_raw(VS["CTRL + e"]) end, "Page down", { repeating = true } },
       { "CTRL + y",             function() motion.send_raw(VS["CTRL + y"]) end, "Page up",   { repeating = true } },
       { "SHIFT + g",            function() lm.goto_end() vline() end, "Last line", { repeating = true } },

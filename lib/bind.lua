@@ -21,6 +21,10 @@ end)()
 
 Bind.is_hyprland_57 = KEYBINDS_V2
 
+--- Every mouse button in Hyprland's bind names: left, right, middle, side, extra, forward, back, task.
+Bind.MOUSE_BUTTONS =
+  { "mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse:277", "mouse:278", "mouse:279" }
+
 --- Options for a bind that leaves its submap (exit vim, Back).
 --- Before 0.57 it runs on key-up. On key-down the same press fires the bind it lands on (the global LEADER+V
 --- re-enters vim), and the key-up reaches the next submap's release catchall. On 0.57 neither happens, while a

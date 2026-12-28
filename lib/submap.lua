@@ -1,6 +1,7 @@
 --- Submap lifecycle manager for HyprVim.
 local Bind = require("hyprvim.lib.bind") ---@class HyprVimBindLib
 local App = require("hyprvim.hypr.app") ---@class HyprVimApp
+local Config = require("hyprvim.config") ---@class HyprVimConfigModule
 
 --- @class HyprVimSubmap
 local Submap = {
@@ -14,15 +15,38 @@ local Submap = {
   --- session, so that a timer or prompt left over from it can't turn a mode on in an app that starts none.
   --- @type boolean
   started_by_focus = false,
-  --- What an active INSERT does with a text field. "focused": a field started it, so it ends with that field. "awaited":
-  --- a key that should open a field started it, and the first field to get the focus makes it "focused". nil: entered by
-  --- hand, or no INSERT.
+  --- What ties the active mode to a text field in a NAVIGATE session. "focused": the mode works on that field, so losing
+  --- the field brings NAVIGATE back. "awaited": a key that should open a field started INSERT, and the first field to get
+  --- the focus makes it "focused". nil: no tie, as for an INSERT entered by hand.
   --- @type "awaited"|"focused"|nil
-  insert_for_field = nil,
+  field_claim = nil,
   --- Whether the focus went to an app where that field cannot end INSERT, and has not been back.
   --- @type boolean
   is_away_from_field = false,
+  --- Address of the window in which a text field has the focus; nil when none has it or that is unknown. A change of
+  --- window shows here before the field's own report, which is about 60 ms late.
+  --- @type string|nil
+  field_window = nil,
+  --- Whether `field_window` comes from a report. After the end of a helper it is only a guess until the next one reports.
+  --- @type boolean
+  is_field_known = false,
 }
+
+--- Whether a text field of the focused window has the focus. Always false without `auto_insert`.
+--- @return boolean
+function Submap.is_in_field()
+  local win = hl.get_active_window()
+  return win ~= nil and Submap.field_window == win.address
+end
+
+--- Whether that field belongs to an app of files, where the keys of NORMAL would act on every file outside it.
+--- @return boolean
+function Submap.is_in_explorer_field() return App.is_navigate() and Submap.is_in_field() end
+
+--- Whether an edit may be sent now. Edits go out on timers, and by then the focus can have moved from the field to the
+--- files. Without `auto_insert` no field is known, so nothing is held back.
+--- @return boolean
+function Submap.may_edit() return not Config.auto_insert or not App.is_navigate() or Submap.is_in_field() end
 
 --- @class SubmapContext
 --- @field current  string
@@ -135,6 +159,9 @@ function Submap.active() return waiting or hl.get_current_submap() end
 ---Whether a prompt has the keys and brings the tracked mode back when it is done.
 local is_suspended = false
 
+---@return boolean
+function Submap.is_suspended() return is_suspended end
+
 ---Whether no mode is on, waiting or suspended, and no submap of the user's own is live.
 ---@return boolean
 function Submap.is_idle()
@@ -150,7 +177,10 @@ local function track(name)
   is_lone_picker = Submap.kind(name) == "picker" and (Submap.current == "reset" or is_lone_picker)
   Submap.previous = Submap.current
   Submap.current = name
-  Submap.insert_for_field, Submap.is_away_from_field = nil, false
+  Submap.is_away_from_field = false
+  -- NORMAL and every mode it leads to keep the tie, so that the loss of the field ends each of them.
+  local kind = Submap.kind(name)
+  if Submap.field_claim ~= "focused" or not kind or kind == "navigate" then Submap.field_claim = nil end
 end
 
 ---Whether a mode that the focus started has no place in the app.
@@ -177,7 +207,11 @@ local function fit(name)
   if is_refused(app) then return nil end
   if not app then return name end
   if app.use == "off" then return nil end
-  if app.mode == "navigate" and kind == "text" then return "NAVIGATE" end
+  if app.mode == "navigate" and kind == "text" and not Submap.is_in_field() then
+    -- After the end of a helper the field may still have the focus, and NAVIGATE's keys would edit it.
+    local is_field_unsure = Submap.field_claim == "focused" and not Submap.is_field_known
+    return is_field_unsure and "INSERT" or "NAVIGATE"
+  end
   if app.mode == "normal" and kind == "navigate" and fitted_to == "navigate" then return "NORMAL" end
   return name
 end
@@ -191,7 +225,15 @@ function Submap.returns_to_navigate() return fit("NAVIGATE") == "NAVIGATE" end
 --- @param name string
 local function remember_fit(name)
   local kind, app = Submap.kind(name), App.focused()
-  if app and (kind == "text" or kind == "navigate") then fitted_to = app.mode end
+  if not app or (kind ~= "text" and kind ~= "navigate") then return end
+  if kind == "text" and app.mode == "navigate" and Submap.is_in_field() then
+    -- Also when the mode was on already, as after a prompt opened in another app.
+    Submap.field_claim = "focused"
+  elseif kind == "text" and app.mode == "normal" and fitted_to == "navigate" then
+    -- NORMAL came from an explorer's field and is at home here. The late loss of that field must not end it.
+    Submap.field_claim = nil
+  end
+  fitted_to = app.mode
 end
 
 --- Activate a named submap, or the one that suits the focused app, firing exit/enter hooks.
@@ -199,7 +241,7 @@ end
 --- focus, after a session that the focus started.
 --- Re-entering the current submap only re-dispatches (no hooks, no state change).
 --- @param name string
---- @param opts? { by_hand?: boolean, for_field?: "awaited"|"focused" }  by_hand: NAVIGATE asked for outright, so it stays in an app that suits NORMAL; for_field: see `Submap.insert_for_field`
+--- @param opts? { by_hand?: boolean, for_field?: "awaited"|"focused" }  by_hand: NAVIGATE asked for outright, so it stays in an app that suits NORMAL; for_field: see `Submap.field_claim`
 function Submap.enter(name, opts)
   if name == "reset" then return Submap.reset() end
   if not Submap.registry[name] then return end
@@ -225,7 +267,7 @@ function Submap.enter(name, opts)
   fire_exit(Submap.registry[prev_name], prev_name, name)
 
   track(name)
-  Submap.insert_for_field = opts and opts.for_field
+  if opts and opts.for_field then Submap.field_claim = opts.for_field end
 
   go_live(name)
 
