@@ -94,9 +94,10 @@ Set [`auto_insert = true`](01_Configuration.md#auto_insert) and HyprVim follows 
 - In a session you started with a shortcut, going from such a field to a text app keeps INSERT or NORMAL on there. When you come back to the field you are in INSERT, and NAVIGATE returns once it loses the focus. A session that `start = "focus"` began ends in the text app instead
 - After a launcher or prompt you are back in the mode you had in the field. If a field closes while a launcher is open, or the helper program stops, you can be left in INSERT, also from NORMAL. One `ESC` then returns to NAVIGATE. If INSERT comes on at every window switch instead, or NORMAL stays on over the files, the helper was killed outright: reload Hyprland
 
-Four things differ from Vim in the text fields of a file explorer, because its shortcuts and its focus would take your keys to the files:
+Five things differ from Vim in the text fields of a file explorer, because its shortcuts and its focus would take your keys to the files:
 
 - `u` does nothing, also in VISUAL. The file explorer takes `CTRL + Z` itself, even in a text field, and undoes the last file operation
+- `o` and `O` do nothing, also with `CTRL`, and you stay in NORMAL. They press `ENTER`, which would confirm a rename dialog with whatever name is typed
 - The find keys `f`, `F`, `t`, `T`, `/`, `?`, `*`, `#`, `n`, `N`, `;` and `,` do nothing. They press the app's own find shortcut, paste the term and press `ENTER`, which would rename the file in a rename dialog. So `/` in the path bar does not start Thunar's search: leave the bar with a click on the files and press `/` in NAVIGATE. The character you type after `f` or `t` runs as its own command, so `fx` deletes a character
 - HyprVim sends no Up or Down. `j` and `k` do nothing, also with a count, after an operator or in VISUAL, and neither `dd` nor `yy` moves down. `{` and `}` do nothing, and `ip` and `ap` select nothing, so `dip` deletes nothing. In a one-line field these keys move the focus to the files. The price is that they do not work in a field with several lines either
 - A mouse click cancels a pending operator, such as the `d` of `dw`. In Vim the click would be its motion. A click ends VISUAL too, as it does in Vim
