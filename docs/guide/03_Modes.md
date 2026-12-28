@@ -103,7 +103,7 @@ Five things differ from Vim in the text fields of a file explorer, because its s
 - A mouse click cancels a pending operator, such as the `d` of `dw`. In Vim the click would be its motion. A click ends VISUAL too, as it does in Vim
 
 > [!WARNING]
-> HyprVim learns about 0.06 seconds late that a field has lost the focus, and later still while the app hangs. Until then it takes your keys for the text. An edit typed right after you leave a field, or while the file explorer does not respond, can still reach the files: `x`, `dd` and a `d` in VISUAL cut them and `D` in VISUAL trashes them. After the switch you are in NAVIGATE, where `d` trashes the selected file.
+> HyprVim learns about 0.06 seconds late that a field has lost the focus, and later still while the app hangs. Until then it takes your keys for the text. An edit typed right after you leave a field, or while the file explorer does not respond, can still reach the files: `x`, `dd` and a `d` in VISUAL cut them and `D` in VISUAL trashes them. A paste with a count, such as `9p`, that is still running can reach them too. After the switch you are in NAVIGATE, where `d` trashes the selected file.
 
 It relies on what the app tells Hyprland, so it is a best effort. Look at the mode before you type where it is known to fall short:
 
