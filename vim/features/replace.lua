@@ -5,6 +5,7 @@ local VimCount = require("hyprvim.vim.lib.count") ---@class VimCount
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local Clipboard = require("hyprvim.lib.clipboard") ---@class Clipboard
 local Prompt = require("hyprvim.lib.prompt") ---@class Prompt
+local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local exit_vim = require("hyprvim.vim.exit")
 
 --- @class ReplaceModule
@@ -28,7 +29,7 @@ local function run_replace(text, n)
     end
     hl.timer(function()
       Hypr.send_burst(sel, function()
-        Hypr.send("CTRL", "V")
+        if Submap.may_edit() then Hypr.send("CTRL", "V") end
         hl.timer(function()
           Clipboard.write(backup)
           Hypr.normal()

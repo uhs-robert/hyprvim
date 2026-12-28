@@ -136,7 +136,7 @@ require("lua/plugins/hyprvim").setup({
 
 ### `auto_insert`
 
-With `auto_insert = true`, a text field that gets the focus in NAVIGATE switches HyprVim to INSERT, and leaving the field brings NAVIGATE back. It is off by default and needs Hyprland 0.57 or newer. See [INSERT in text fields](03_Modes.md#insert-in-text-fields) for how it behaves and where it does not work. A small helper program tells HyprVim about the fields:
+With `auto_insert = true`, a text field that gets the focus in NAVIGATE switches HyprVim to INSERT, and leaving the field brings NAVIGATE back. It is off by default and needs Hyprland 0.57 or newer. In the field, `ESC` gives NORMAL. See [INSERT and NORMAL in text fields](03_Modes.md#insert-and-normal-in-text-fields) for how it behaves and where it does not work. A small helper program tells HyprVim about the fields:
 
 - The helper registers as your input method, and Wayland allows only one. Leave this off if you type with fcitx or ibus. When one of them is already running, HyprVim says so and works as before. When HyprVim starts first, the other one does not work.
 - On a git install HyprVim compiles the helper in the background, the first time and after an update. That needs `cc`, `pkg-config`, `wayland-scanner` and the `wayland-client` headers: `gcc`, `pkgconf` and `wayland` on Arch. The helper also needs `flock` to run, part of `util-linux`. If something is missing or the build fails you get one notification, and everything else keeps working. The Nix package comes with the helper built and `flock` included.

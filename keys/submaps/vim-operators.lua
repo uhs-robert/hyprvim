@@ -143,6 +143,13 @@ local function del(after)
   return function() reg.handle_delete(after) end
 end
 
+local function delete_line()
+  if not Submap.may_edit() then return end
+  del("NORMAL")()
+  send("", "BackSpace")
+  send("", "DOWN")
+end
+
 Submap.define({
   name = "DELETE",
   operator = true,
@@ -158,7 +165,7 @@ Submap.define({
       { "SHIFT + e", word_end_then(del("NORMAL")) },
       { "b",         sel_then(SEL.prev_word, del("NORMAL")), "Prev word" },
       { "SHIFT + b", sel_then(SEL.prev_word, del("NORMAL")) },
-      { "d",         seq_then(SEL.line, function() del("NORMAL")() send("", "BackSpace") send("", "DOWN") end), "Delete line" },
+      { "d",         seq_then(SEL.line, delete_line), "Delete line" },
       { "SHIFT + 4", sel1_then(SEL.to_eol, del("NORMAL")), "End of line"   },
       { "SHIFT + 6", sel1_then(SEL.to_bol, del("NORMAL")), "Start of line" },
       { "0",         sel1_then(SEL.to_bol, del("NORMAL")), "Start of line" },
@@ -229,6 +236,11 @@ local function yank(after, collapse)
   return function() reg.handle_yank("CTRL", "c", { return_mode = after, collapse = collapse }) end
 end
 
+local function yank_line()
+  yank("NORMAL", false)()
+  if Submap.may_edit() then send("", "DOWN") end
+end
+
 Submap.define({
   name = "YANK",
   operator = true,
@@ -244,7 +256,7 @@ Submap.define({
       { "SHIFT + w", sel_then(SEL.next_word, yank("NORMAL")) },
       { "SHIFT + e", word_end_then(yank("NORMAL")) },
       { "SHIFT + b", sel_then(SEL.prev_word, yank("NORMAL")) },
-      { "y",         seq_then(SEL.line, function() yank("NORMAL", false)() send("", "DOWN") end), "Yank line" },
+      { "y",         seq_then(SEL.line, yank_line), "Yank line" },
       { "SHIFT + 4", sel1_then(SEL.to_eol, yank("NORMAL")), "End of line"   },
       { "0",         sel1_then(SEL.to_bol, yank("NORMAL")), "Start of line" },
       { "SHIFT + 6", sel1_then(SEL.to_bol, yank("NORMAL")), "Start of line" },

@@ -153,8 +153,8 @@ local function by_app(in_explorer, elsewhere)
   return function() return (App.is_navigate() and in_explorer or elsewhere)() end
 end
 
----Open a text field with a shortcut and type in it. If a field has the focus already, the new one may send no report, so
----INSERT then waits for Escape as it does without `auto_insert`.
+---Open a text field with a shortcut and type in it. If a field has the focus already, the new one may send no report, and
+---INSERT then stays on until Escape.
 ---@param mods string
 ---@param key  string
 ---@return fun()
@@ -192,18 +192,15 @@ local function end_selecting()
   navigate()
 end
 
-local BUTTONS =
-  { "mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse:277", "mouse:278", "mouse:279" }
-
 ---@return HL.BindOptions
 local function click_opts() return { ignore_mods = true, non_consuming = true, transparent = true } end
 
-local click_row = { BUTTONS, end_selecting, nil, click_opts() }
+local click_row = { Bind.MOUSE_BUTTONS, end_selecting, nil, click_opts() }
 
 -- While a launcher or popup has the keyboard the modes' own binds are off, but a click still reaches the window. A click
 -- in the popup ends the selecting as well: which of the two got it is not known.
 if Bind.is_hyprland_57 then
-  Bind.key(BUTTONS, function()
+  Bind.key(Bind.MOUSE_BUTTONS, function()
     if Submap.is_waiting() and Submap.kind(Submap.active()) == "navigate" then end_selecting() end
   end, nil, click_opts())
 end
