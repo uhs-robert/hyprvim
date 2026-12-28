@@ -104,11 +104,16 @@ local function on_lost()
   if kind == "insert" or kind == "text" then leave_text("NAVIGATE") end
 end
 
----Handler for `keybinds.submap`: once a mode is back after a layer or prompt, stop waiting for the field.
+---Handler for `keybinds.submap`: once a mode is back after a layer or prompt, stop waiting for the field. When the field
+---was back first, stop at once, or a new visit within `RETURN_MS` would start in NORMAL.
 ---@param name string|nil
 local function on_submap(name)
   local waited_for = waiting_normal
   if not waited_for or not Submap.registry[name] then return end
+  if Submap.kind(name) == "text" and Submap.is_in_field() then
+    waiting_normal = nil
+    return
+  end
   hl.timer(function()
     if waiting_normal == waited_for then waiting_normal = nil end
   end, { timeout = RETURN_MS, type = "oneshot" })
