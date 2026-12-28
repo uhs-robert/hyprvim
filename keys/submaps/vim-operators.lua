@@ -237,7 +237,9 @@ local function yank(after, collapse)
 end
 
 local function yank_line()
-  yank("NORMAL", false)()
+  -- No Down is sent there, so nothing else would end the selection.
+  local needs_collapse = Submap.is_in_explorer_field()
+  yank("NORMAL", needs_collapse)()
   if Submap.may_edit() then send("", "DOWN") end
 end
 
