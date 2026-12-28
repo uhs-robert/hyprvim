@@ -8,6 +8,7 @@ local Config = require("hyprvim.config") ---@class HyprVimConfigModule
 local Prompt = require("hyprvim.lib.prompt") ---@class Prompt
 local Clipboard = require("hyprvim.lib.clipboard") ---@class Clipboard
 local exit_vim = require("hyprvim.vim.exit")
+local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local SEL = require("hyprvim.vim.lib.motion.shortcuts").SELECT
 
 --- @class Find
@@ -173,18 +174,31 @@ end
 --   */#  word under cursor           n/N  repeat/reverse search
 --   ;/,  repeat/reverse char find
 
-function Find.char_forward() prompt_and_find("char_term", "forward", false) end
-function Find.char_backward() prompt_and_find("char_term", "backward", false) end
-function Find.char_till_forward() prompt_and_find("char_term", "forward", true) end
-function Find.char_till_backward() prompt_and_find("char_term", "backward", true) end
-function Find.search_forward() prompt_and_find("find_term", "forward", false) end
-function Find.search_backward() prompt_and_find("find_term", "backward", false) end
-function Find.forward_word() word_under_cursor("forward") end
-function Find.backward_word() word_under_cursor("backward") end
-function Find.next_search() repeat_find("find_term", false) end
-function Find.prev_search() repeat_find("find_term", true) end
-function Find.next_char() repeat_find("char_term", false) end
-function Find.prev_char() repeat_find("char_term", true) end
+---Do nothing in a file explorer's text field. A rename dialog has no find bar: the term would replace the name and Return
+---would rename the file.
+---@param find fun()
+---@return fun()
+local function unless_in_explorer_field(find)
+  return function()
+    if Submap.is_in_explorer_field() then return require("hyprvim.vim.features.registers").clear_pending() end
+    find()
+  end
+end
+
+-- stylua: ignore start
+Find.char_forward       = unless_in_explorer_field(function() prompt_and_find("char_term", "forward", false) end)
+Find.char_backward      = unless_in_explorer_field(function() prompt_and_find("char_term", "backward", false) end)
+Find.char_till_forward  = unless_in_explorer_field(function() prompt_and_find("char_term", "forward", true) end)
+Find.char_till_backward = unless_in_explorer_field(function() prompt_and_find("char_term", "backward", true) end)
+Find.search_forward     = unless_in_explorer_field(function() prompt_and_find("find_term", "forward", false) end)
+Find.search_backward    = unless_in_explorer_field(function() prompt_and_find("find_term", "backward", false) end)
+Find.forward_word       = unless_in_explorer_field(function() word_under_cursor("forward") end)
+Find.backward_word      = unless_in_explorer_field(function() word_under_cursor("backward") end)
+Find.next_search        = unless_in_explorer_field(function() repeat_find("find_term", false) end)
+Find.prev_search        = unless_in_explorer_field(function() repeat_find("find_term", true) end)
+Find.next_char          = unless_in_explorer_field(function() repeat_find("char_term", false) end)
+Find.prev_char          = unless_in_explorer_field(function() repeat_find("char_term", true) end)
+-- stylua: ignore end
 
 ---Return the last document search term, or `""` if none.
 ---@return string
