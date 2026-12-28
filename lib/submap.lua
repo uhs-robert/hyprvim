@@ -180,11 +180,7 @@ local function track(name)
   Submap.is_away_from_field = false
   -- NORMAL and every mode it leads to keep the tie, so that the loss of the field ends each of them.
   local kind = Submap.kind(name)
-  if kind == "text" and Submap.is_in_explorer_field() then
-    Submap.field_claim = "focused"
-  elseif Submap.field_claim ~= "focused" or not kind or kind == "navigate" then
-    Submap.field_claim = nil
-  end
+  if Submap.field_claim ~= "focused" or not kind or kind == "navigate" then Submap.field_claim = nil end
 end
 
 ---Whether a mode that the focus started has no place in the app.
@@ -230,8 +226,13 @@ function Submap.returns_to_navigate() return fit("NAVIGATE") == "NAVIGATE" end
 local function remember_fit(name)
   local kind, app = Submap.kind(name), App.focused()
   if not app or (kind ~= "text" and kind ~= "navigate") then return end
-  -- NORMAL came from an explorer's field and is at home here. The late loss of that field must not end it.
-  if kind == "text" and app.mode == "normal" and fitted_to == "navigate" then Submap.field_claim = nil end
+  if kind == "text" and app.mode == "navigate" and Submap.is_in_field() then
+    -- Also when the mode was on already, as after a prompt opened in another app.
+    Submap.field_claim = "focused"
+  elseif kind == "text" and app.mode == "normal" and fitted_to == "navigate" then
+    -- NORMAL came from an explorer's field and is at home here. The late loss of that field must not end it.
+    Submap.field_claim = nil
+  end
   fitted_to = app.mode
 end
 
