@@ -31,14 +31,15 @@ local function leaves_field(key)
   return Submap.kind(Submap.current) == "text" and Submap.is_in_explorer_field()
 end
 
+---Drop a whole sequence when one of its keys would leave the field: the rest of it would still move the caret or change
+---the selection.
 ---@param shortcuts {[1]: string, [2]: string, [3]?: string}[]
 ---@return {[1]: string, [2]: string, [3]?: string}[]
-local function without_field_exits(shortcuts)
-  local kept = {}
+local function unless_leaves_field(shortcuts)
   for _, s in ipairs(shortcuts) do
-    if not leaves_field(s[2]) then kept[#kept + 1] = s end
+    if leaves_field(s[2]) then return {} end
   end
-  return kept
+  return shortcuts
 end
 
 --- @class HyprVimHyprland
@@ -64,7 +65,7 @@ end
 --- @param delay_ms  integer|nil  ms between each key (default 20)
 --- @param cb        fun()|nil    called ~delay_ms after last key fires
 function Hyprland.send_batch(shortcuts, delay_ms, cb)
-  shortcuts = without_field_exits(shortcuts)
+  shortcuts = unless_leaves_field(shortcuts)
   local delay = (delay_ms or DEFAULT_DELAY_MS) / 1000
   local parts = {}
   for _, s in ipairs(shortcuts) do
@@ -86,7 +87,7 @@ end
 --- @param shortcuts {[1]: string, [2]: string, [3]?: string}[] entries as {mods, key[, window]}
 --- @param cb        fun()|nil called shortly after the batch fires
 function Hyprland.send_burst(shortcuts, cb)
-  shortcuts = without_field_exits(shortcuts)
+  shortcuts = unless_leaves_field(shortcuts)
   local parts = {}
   for _, s in ipairs(shortcuts) do
     parts[#parts + 1] = string.format(

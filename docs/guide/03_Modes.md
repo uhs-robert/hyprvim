@@ -99,7 +99,7 @@ Five things differ from Vim in the text fields of a file explorer, because its s
 - `u` does nothing, also in VISUAL. The file explorer takes `CTRL + Z` itself, even in a text field, and undoes the last file operation
 - `o` and `O` do nothing, also with `CTRL`, and you stay in NORMAL. They press `ENTER`, which would confirm a rename dialog with whatever name is typed
 - The find keys `f`, `F`, `t`, `T`, `/`, `?`, `*`, `#`, `n`, `N`, `;` and `,` do nothing. They press the app's own find shortcut, paste the term and press `ENTER`, which would rename the file in a rename dialog. So `/` in the path bar does not start Thunar's search: leave the bar with a click on the files and press `/` in NAVIGATE. The character you type after `f` or `t` runs as its own command, so `fx` deletes a character
-- HyprVim sends no Up or Down. `j` and `k` do nothing, also with a count, after an operator or in VISUAL, and neither `dd` nor `yy` moves down. `{` and `}` do nothing, and `ip` and `ap` select nothing, so `dip` deletes nothing. In a one-line field these keys move the focus to the files. The price is that they do not work in a field with several lines either
+- HyprVim sends no Up or Down. `j`, `k`, `J` and `K` do nothing, also with a count, after an operator or in VISUAL, and neither `dd` nor `yy` moves down. `{` and `}` do nothing either, and `ip` and `ap` select nothing: `dip` and `cip` only return to NORMAL. In a one-line field these keys move the focus to the files. The price is that they do not work in a field with several lines either
 - A mouse click cancels a pending operator, such as the `d` of `dw`. In Vim the click would be its motion. A click ends VISUAL too, as it does in Vim
 
 > [!WARNING]

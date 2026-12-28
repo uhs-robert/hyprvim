@@ -81,7 +81,15 @@ local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
       end
     end
     local word = obj(SEL.inner_word, SEL.next_word, on_word)
-    local para = obj(SEL.inner_para, SEL.next_para, on_para)
+    local select_para = obj(SEL.inner_para, SEL.next_para, on_para)
+    local function para()
+      if not Submap.is_in_explorer_field() then return select_para() end
+      -- No Up or Down is sent there, so the operator would act on text that was selected before, such as the name in a
+      -- rename dialog. Cancel it, as vim does when it finds no text object.
+      count.clear()
+      reg.clear_pending()
+      Submap.enter("NORMAL")
+    end
     -- stylua: ignore start
     local rows = {
       { "w",         word, "Word" },
