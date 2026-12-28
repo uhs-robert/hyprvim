@@ -89,12 +89,16 @@ end
 
 local function on_lost()
   local window = Submap.field_window
-  Submap.field_window = nil
   if Submap.is_held() or Submap.is_suspended() then
-    local has_normal = Submap.field_claim == "focused" and Submap.kind(Submap.current) == "text"
-    if has_normal then waiting_normal = { window = window } end
+    if Submap.field_claim == "focused" and Submap.kind(Submap.current) == "text" then
+      waiting_normal = { window = window }
+      -- An edit that is under way will be skipped, and nothing else would end its operator mode.
+      if Submap.is_held() then leave_text("NORMAL") end
+    end
+    Submap.field_window = nil
     return
   end
+  Submap.field_window = nil
   if not is_claimed("focused") then return end
   local kind = Submap.kind(Submap.active())
   if kind == "insert" or kind == "text" then leave_text("NAVIGATE") end
