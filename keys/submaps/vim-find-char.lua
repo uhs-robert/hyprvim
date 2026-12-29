@@ -8,5 +8,6 @@ CharCapture.define({
   name = "F-CHAR",
   on_char = vim.find_char.take,
   on_cancel = vim.find_char.cancel,
+  exit_vim = vim.find_char.exit_vim,
   on_exit = vim.find_char.on_mode_exit,
 })
