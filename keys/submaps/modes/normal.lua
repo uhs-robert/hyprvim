@@ -95,6 +95,8 @@ Submap.define({
   escape = false,
   catchall = "stay",
   on_enter = function(ctx)
+    -- A command or a cancelled operator that left its count behind must not repeat the next motion.
+    vim.count.clear()
     local Clipboard = require("hyprvim.lib.clipboard") ---@class Clipboard
     if ctx.from == "reset" or not Clipboard.has_pre_vim() then Clipboard.save_pre_vim() end
   end,
