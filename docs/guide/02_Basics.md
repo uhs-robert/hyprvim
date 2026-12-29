@@ -85,6 +85,7 @@ Differences from vim:
 - On the last line, `2dd`, `2yy` and `2cc` act on that line. Vim does nothing when there is no line below
 - After `yy`, with or without a count, the cursor is below the yanked lines. Vim leaves it where it was
 - With a count above 50 the register fills later, about 4 seconds after `999dd`. A `p` typed before then pastes the new text, but a `p` from another register can paste the wrong text. That `p`, another delete or yank, `r`, or leaving vim mode can also put the wrong text in the register. In a Qt editor a count near 1000 can take even longer, and the register then keeps its old text
+- In an app that is slow to cut or copy, a second `dd` or leaving vim mode right after the first can save the old clipboard text to the register
 
 ## ✂️ Operators
 
