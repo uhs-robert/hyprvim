@@ -74,8 +74,16 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 Type numbers before motions/operators to repeat them:
 
 - `5j` - Move down 5 lines
-- `3dw` - Delete 3 words
 - `10w` - Move forward 10 words
+- `3dw` or `d3w` - Delete 3 words. Counts before and after the operator multiply: `2d3w` deletes 6
+- `2dd`, `4yy`, `2cc` - Delete, yank or change that many lines, from the current one down
+
+Differences from vim:
+
+- A line is a row on screen, so a wrapped line counts once for each of its rows
+- `d$`, `d0`, `dG` and `dgg`, also with `c` and `y`, ignore a count
+- After `yy`, with or without a count, the cursor is below the yanked lines. Vim leaves it where it was
+- In a Qt editor a count near 1000 can finish before the app has selected it all, and the register keeps its old text
 
 ## ✂️ Operators
 
@@ -124,12 +132,15 @@ Text objects allow you to operate on semantic units:
 dw          - Delete word (from cursor to end)
 3dw         - Delete 3 words
 dd          - Delete line
+2dd         - Delete 2 lines
+d3w         - Delete 3 words
 d$          - Delete to end of line
 diw         - Delete inner word (entire word under cursor)
 daw         - Delete around word (word + whitespace)
 ciw         - Change inner word (delete and enter insert)
 caw         - Change around word
 yy          - Yank (copy) line
+4yy         - Yank 4 lines
 yiw         - Yank inner word
 ```
 

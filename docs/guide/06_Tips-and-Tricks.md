@@ -5,7 +5,7 @@ The extras also include Submaps for "Resize", "Move", and even [keyboard-driven 
 ## Combining Features
 
 - **Counts + Motions:** `5j`, `3w`, `10k`
-- **Counts + Operators:** `3dw` (delete 3 words), `5x` (delete 5 characters)
+- **Counts + Operators:** `2dd` (delete 2 lines), `d3w` (delete 3 words), `4yy` (yank 4 lines), `5x` (delete 5 characters)
 - **Operators + Motions:** `dw` (delete word), `c$` (change to end of line)
 - **Operators + Text Objects:** `diw` (delete inner word), `ciw` (change inner word)
 - **Registers + Operations:** `"ayy` (yank to register a), `"ap` (paste from register a)

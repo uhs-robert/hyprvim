@@ -18,6 +18,15 @@ local footer = common.footer()
 -- iw/ip; true around-objects would need trailing-whitespace handling.
 local SEL = motion.shortcuts.SELECT
 
+-- An app takes a few ms for each selection key (Qt, hundreds of lines). A cut or copy sent right behind a long selection
+-- is then still waiting when the register reads the clipboard, which keeps the old text.
+local LONG_SELECTION_KEYS, MS_PER_KEY = 50, 4
+
+local function send_then(keys, action)
+  if #keys <= LONG_SELECTION_KEYS then return Hypr.send_burst(keys, action) end
+  Hypr.send_burst(keys, function() hl.timer(action, { timeout = #keys * MS_PER_KEY, type = "oneshot" }) end)
+end
+
 -- Select [count]× sel via send_burst, then run the operator action.
 local function sel_then(sel, action)
   return function()
@@ -25,7 +34,7 @@ local function sel_then(sel, action)
     for _ = 1, count.get() do
       keys[#keys + 1] = sel
     end
-    Hypr.send_burst(keys, action)
+    send_then(keys, action)
   end
 end
 
@@ -42,6 +51,37 @@ local function seq_then(seq, action)
   return function() Hypr.send_burst(seq, action) end
 end
 
+-- Select [count] lines from the cursor's line down, then act once, so that one register entry holds them all.
+local function lines_then(action)
+  return function()
+    local n = count.get()
+    -- No Down is sent there, and `send_burst` would drop the whole selection with it.
+    if Submap.is_in_explorer_field() then n = 1 end
+    local keys = { SEL.line[1] }
+    for _ = 2, n do
+      keys[#keys + 1] = motion.shortcuts.VISUAL.j
+    end
+    keys[#keys + 1] = SEL.line[2]
+    send_then(keys, action)
+  end
+end
+
+-- Digits typed after an operator. No descriptions, which keeps them out of the which-key HUD.
+local function add_count_rows(rows)
+  for i = 1, 9 do
+    local digit = tostring(i)
+    table.insert(rows, { digit, function() count.append_operator(digit) end })
+  end
+end
+
+-- `0` continues a count typed after the operator, and is otherwise the start-of-line motion (`2d0` is `d0`).
+local function zero_or(to_bol)
+  return function()
+    if count.has_operator_count() then return count.append_operator(0) end
+    to_bol()
+  end
+end
+
 -- Select to the count-th word end: n-1 next_word extensions, then the one-shot
 -- word_end recipe (VISUAL.e can't serve here: its repeat-friendly alias of w
 -- would eat the trailing space).
@@ -54,7 +94,7 @@ local function word_end_then(action)
     for _, s in ipairs(SEL.word_end) do
       keys[#keys + 1] = s
     end
-    Hypr.send_burst(keys, action)
+    send_then(keys, action)
   end
 end
 
@@ -77,7 +117,7 @@ local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
         for _ = 2, n do
           keys[#keys + 1] = ext
         end
-        Hypr.send_burst(keys, action)
+        send_then(keys, action)
       end
     end
     local word = obj(SEL.inner_word, SEL.next_word, on_word)
@@ -173,10 +213,10 @@ Submap.define({
       { "SHIFT + e", word_end_then(del("NORMAL")) },
       { "b",         sel_then(SEL.prev_word, del("NORMAL")), "Prev word" },
       { "SHIFT + b", sel_then(SEL.prev_word, del("NORMAL")) },
-      { "d",         seq_then(SEL.line, delete_line), "Delete line" },
+      { "d",         lines_then(delete_line), "Delete line" },
       { "SHIFT + 4", sel1_then(SEL.to_eol, del("NORMAL")), "End of line"   },
       { "SHIFT + 6", sel1_then(SEL.to_bol, del("NORMAL")), "Start of line" },
-      { "0",         sel1_then(SEL.to_bol, del("NORMAL")), "Start of line" },
+      { "0",         zero_or(sel1_then(SEL.to_bol, del("NORMAL"))), "Start of line" },
       { "SHIFT + g", sel1_then(SEL.last_line, del("NORMAL")), "Last line" },
       { "m",         function() count.clear() vim.marks.set_after("NORMAL") vim.marks.enter_delete() end, "+Delete Mark" },
       { "i",         function() Submap.enter("DELETE-INSIDE") end, "+Inner" },
@@ -186,6 +226,7 @@ Submap.define({
       { "g",         function() count.clear() Submap.enter("DELETE-GOTO") end, "+Go" },
       -- stylua: ignore end
     }
+    add_count_rows(rows)
     for _, row in ipairs(footer) do
       table.insert(rows, row)
     end
@@ -213,10 +254,10 @@ Submap.define({
       { "e",         word_end_then(del("INSERT")), "End of next word" },
       { "b",         sel_then(SEL.prev_word, del("INSERT")), "Prev word" },
       { "SHIFT + b", sel_then(SEL.prev_word, del("INSERT")) },
-      { "c",         seq_then(SEL.line, del("INSERT")), "Change line" },
+      { "c",         lines_then(del("INSERT")), "Change line" },
       { "SHIFT + 4", sel1_then(SEL.to_eol, del("INSERT")), "End of line"   },
       { "SHIFT + 6", sel1_then(SEL.to_bol, del("INSERT")), "Start of line" },
-      { "0",         sel1_then(SEL.to_bol, del("INSERT")), "Start of line" },
+      { "0",         zero_or(sel1_then(SEL.to_bol, del("INSERT"))), "Start of line" },
       { "SHIFT + g", sel1_then(SEL.last_line, del("INSERT")), "Last line" },
       { "i",         function() Submap.enter("CHANGE-INSIDE") end, "+Inner" },
       { "SHIFT + i", function() Submap.enter("CHANGE-INSIDE") end },
@@ -225,6 +266,7 @@ Submap.define({
       { "g",         function() count.clear() Submap.enter("CHANGE-GOTO") end, "+Go" },
       -- stylua: ignore end
     }
+    add_count_rows(rows)
     for _, row in ipairs(footer) do
       table.insert(rows, row)
     end
@@ -266,9 +308,9 @@ Submap.define({
       { "SHIFT + w", sel_then(SEL.next_word, yank("NORMAL")) },
       { "SHIFT + e", word_end_then(yank("NORMAL")) },
       { "SHIFT + b", sel_then(SEL.prev_word, yank("NORMAL")) },
-      { "y",         seq_then(SEL.line, yank_line), "Yank line" },
+      { "y",         lines_then(yank_line), "Yank line" },
       { "SHIFT + 4", sel1_then(SEL.to_eol, yank("NORMAL")), "End of line"   },
-      { "0",         sel1_then(SEL.to_bol, yank("NORMAL")), "Start of line" },
+      { "0",         zero_or(sel1_then(SEL.to_bol, yank("NORMAL"))), "Start of line" },
       { "SHIFT + 6", sel1_then(SEL.to_bol, yank("NORMAL")), "Start of line" },
       { "SHIFT + g", sel1_then(SEL.last_line, yank("NORMAL")), "Last line" },
       { "i",         function() Submap.enter("YANK-INSIDE") end, "+Inner" },
@@ -278,6 +320,7 @@ Submap.define({
       { "g",         function() count.clear() Submap.enter("YANK-GOTO") end, "+Go" },
       -- stylua: ignore end
     }
+    add_count_rows(rows)
     for _, row in ipairs(footer) do
       table.insert(rows, row)
     end
