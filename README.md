@@ -45,7 +45,7 @@ Built on Hyprland’s native submap system, uses standard GUI application keyboa
 - **🔢 Count Support** - Repeat motions and operators (e.g., `5j`, `2dd`, `d3w`, `2yiw`)
 - **📌 Marks** - Save and jump to positions across workspaces/monitors (`m{mark}`, `` `{mark} ``, `''` for last window)
 - **📋 Registers** - Multi-clipboard with named (`"a-z`) and special registers (`"0`, `"_`, `"/`)
-- **🔍 Find/Search** - Interactive search (`/`, `?`, `f`, `t`, `*`, `#`) with next/previous (`n/N`)
+- **🔍 Find/Search** - Character on the line (`f/F/t/T`, repeat with `;` and `,`) and search in the document (`/`, `?`, `*`, `#`) with next/previous (`n/N`)
 - **🔄 Replace** - Character (`r`) and string replacement (`R`)
 - **↩️ Undo/Redo** - Standard undo/redo (`u`, `Ctrl+r`)
 - **⌨️ Command Mode** - Execute commands (`:w`, `:q`, `:split`, `:float`, `:workspace`, `:reload`, etc.)
@@ -444,7 +444,7 @@ On that note, check out [all the extras too](/extras)! This is just the tip of t
 - No visual block mode (`Ctrl+v` or `Ctrl+q`)
 - Limited text object support (word and paragraph only)
 - Registers/marks are stored in tmpfs (not persistent across reboots)
-- Find operations use interactive prompts and application find dialogs
+- Search (`/`, `?`, `*`, `#`) uses the application's find dialog
 - Effectiveness depends on application supporting standard keyboard shortcuts
 
 > [!WARNING]

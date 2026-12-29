@@ -188,7 +188,41 @@ R → "hello"     - Replace next 5 characters with "hello"
 
 ## 🔍 Find
 
-`f`, `t`, and `/` commands open HyprVim's built-in prompt in the configured terminal from `applications.terminal`, or in Quickshell with `prompt.frontend = "quickshell"` (see [Configuration](01_Configuration.md#prompt)).
+### On the line
+
+`f`, `F`, `t` and `T` wait for one character and move to it within the line, without a prompt. If the character is not there, the cursor stays.
+
+| Key         | Description                                         |
+| ----------- | --------------------------------------------------- |
+| `F`         | To the next match of a character (f), with count    |
+| `SHIFT+F`   | To the previous match (F), with count               |
+| `T`         | Next to the next match, in front of it (t)          |
+| `SHIFT+T`   | Next to the previous match, behind it (T)           |
+| `SEMICOLON` | Repeat the last of these (;), with count            |
+| `COMMA`     | Repeat it in the opposite direction, with count (,) |
+
+```text
+fx          - Go to the next 'x' on the line
+3fx         - Go to the third 'x'
+t(          - Go right in front of the next '('
+```
+
+HyprVim selects the text up to the line end or start, reads it and moves the cursor with the arrow keys. This empties the primary selection, which the middle mouse button pastes. The clipboard and the registers stay as they are.
+
+Differences from vim:
+
+- On a wrapped line only the row that you see is searched
+- Keys typed before the cursor lands are ignored. That takes about 0.04 seconds, longer on a busy machine, and 0.3 seconds when the cursor is already at the end that it searches towards
+- In some password fields, or while an app hangs, the cursor can jump to the end or start of the line
+- On an empty line in Firefox, `f` and `t` go to the line above
+- After some Hindi letters the cursor lands one character too far. On a line that starts with Hebrew it lands wrong in Firefox and does not move in GTK 4 apps
+- The characters are those of a US keyboard, as for `r`. On another layout some keys search for the character that a US keyboard has there
+
+In a terminal the keys go to the program in it, as other motions do.
+
+### In the document
+
+`/` and `?` open HyprVim's built-in prompt in the configured terminal from `applications.terminal`, or in Quickshell with `prompt.frontend = "quickshell"` (see [Configuration](01_Configuration.md#prompt)).
 
 | Key           | Description                       |
 | ------------- | --------------------------------- |
@@ -196,14 +230,8 @@ R → "hello"     - Replace next 5 characters with "hello"
 | `SHIFT+SLASH` | Search backward (?)               |
 | `SHIFT+8`     | Search selected word forward (\*) |
 | `SHIFT+3`     | Search selected word backward     |
-| `F`           | Find forward (f)                  |
-| `SHIFT+F`     | Find backward (F)                 |
-| `T`           | Find till forward (t)             |
-| `SHIFT+T`     | Find till backward (T)            |
 | `N`           | Find next match (n)               |
 | `SHIFT+N`     | Find previous match (N)           |
-| `SEMICOLON`   | Repeat find in same direction (;) |
-| `COMMA`       | Repeat find in opposite direction |
 
 > [!NOTE]
 > These operations all rely on the application supporting [CTRL + F]. The `n` and `N` commands use [F3] and [SHIFT + F3] respectively.

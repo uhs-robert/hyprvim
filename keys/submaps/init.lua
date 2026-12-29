@@ -11,6 +11,7 @@ Submaps.setup = function()
   require("hyprvim.keys.submaps.vim-marks")
   require("hyprvim.keys.submaps.vim-registers")
   require("hyprvim.keys.submaps.vim-replace-char")
+  require("hyprvim.keys.submaps.vim-find-char")
 end
 
 return Submaps

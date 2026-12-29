@@ -7,6 +7,7 @@ local VimFeatures = {}
 VimFeatures.marks = require("hyprvim.vim.features.marks")
 VimFeatures.registers = require("hyprvim.vim.features.registers")
 VimFeatures.find = require("hyprvim.vim.features.find")
+VimFeatures.find_char = require("hyprvim.vim.features.find_char")
 VimFeatures.replace = require("hyprvim.vim.features.replace")
 
 return VimFeatures
