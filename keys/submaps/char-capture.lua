@@ -49,7 +49,7 @@ local function char_rows(on_char)
   return rows
 end
 
----@param spec { name: string, on_char: fun(char: string, mods: string, key: string), on_cancel: fun(), on_exit?: fun(ctx: SubmapContext) }  on_char: gets the typed character and the chord that typed it
+---@param spec { name: string, on_char: fun(char: string, mods: string, key: string), on_cancel: fun(), exit_vim?: fun(), on_exit?: fun(ctx: SubmapContext) }  on_char: gets the typed character and the chord that typed it
 function CharCapture.define(spec)
   Submap.define({
     name = spec.name,
@@ -59,6 +59,9 @@ function CharCapture.define(spec)
     catchall = "stay",
     binds = function()
       local rows = common.exit_rows()
+      for _, row in ipairs(rows) do
+        row[2] = spec.exit_vim or row[2]
+      end
       for _, row in ipairs(char_rows(spec.on_char)) do
         table.insert(rows, row)
       end

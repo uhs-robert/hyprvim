@@ -9,6 +9,7 @@ local Window = require("hyprvim.hypr.window") ---@class HyprVimWindow
 local Callback = require("hyprvim.lib.callback") ---@class Callback
 local Utils = require("hyprvim.lib.utils") ---@class HyprVimUtils
 local VimCount = require("hyprvim.vim.lib.count") ---@class VimCount
+local exit_vim = require("hyprvim.vim.exit")
 local SEL = require("hyprvim.vim.lib.motion.shortcuts").SELECT
 
 --- @class FindChar
@@ -143,6 +144,9 @@ local function empty_primary_later(path)
   hl.timer(function()
     -- A later find may have selected the same text by now, and empties it as well.
     if newest_text ~= path then return os.remove(path) end
+    -- After a miss `v$` selects the same text, and a GTK app would drop it.
+    local may_have_selection = Submap.kind(Submap.current) == "text" and Submap.current ~= "NORMAL"
+    if may_have_selection then return empty_primary_later(path) end
     local file = Utils.sh_escape(path)
     Hypr.exec(
       "wl-paste --primary --no-newline 2>/dev/null | cmp -s - "
@@ -154,15 +158,11 @@ local function empty_primary_later(path)
 end
 
 ---Select from the caret to the line edge and read it.
----@param window      string   window selector
----@param is_backward boolean
----@param cb          fun(text: string)  "" at the line edge and in an app that does not share its selection
-local function select_to_line_edge(window, is_backward, cb)
+---@param select fun()              sends the key that selects
+---@param cb     fun(text: string)  "" at the line edge and in an app that does not share its selection
+local function read_to_line_edge(select, cb)
   local path = Utils.tmp_path("find-char")
   newest_text = path
-  local shortcut = is_backward and SEL.to_bol or SEL.to_eol
-  local select =
-    string.format("hl.dsp.send_shortcut({mods=[[%s]],key=[[%s]],window=[[%s]]})", shortcut[1], shortcut[2], window)
   local wait_for_text =
     [[while ! [ -s "$0" ]; do wl-paste --primary --no-newline >"$0" 2>/dev/null || sleep 0.005; done]]
   local call = Callback.register(function()
@@ -175,7 +175,7 @@ local function select_to_line_edge(window, is_backward, cb)
   Hypr.exec(table.concat({
     -- or an older selection would be read
     "wl-copy --primary --clear",
-    "hyprctl dispatch " .. Utils.sh_escape(select),
+    "hyprctl eval " .. Utils.sh_escape((Callback.register(select))),
     string.format("timeout %s sh -c %s %s", SELECTION_TIMEOUT_S, Utils.sh_escape(wait_for_text), Utils.sh_escape(path)),
     "hyprctl eval " .. Utils.sh_escape(call),
   }, "; "))
@@ -222,7 +222,7 @@ local asked_count = 1
 local last
 
 ---A find on its way. Its mode holds the keys, which would act on the selected text.
----@type { holds_mode: boolean }|nil
+---@type { holds_mode: boolean, leaves_vim: boolean }|nil
 local running
 
 ---@param motion    CharMotion
@@ -232,29 +232,37 @@ local function run(motion, count, is_repeat)
   local active = hl.get_active_window()
   if not active then return Hypr.normal() end
   Submap.enter("F-CHAR")
-  local find = { holds_mode = true }
+  local find = { holds_mode = true, leaves_vim = false }
   running = find
   local address, class = active.address, active.class
   local window = "address:" .. address
 
-  local function release_mode()
+  local is_selected, is_over = false, false
+  ---@param text string
+  local function land(text)
+    if is_over then return end
+    is_over = true
+    local focused = hl.get_active_window()
+    -- The arrows would move among the files.
+    local has_left_field = focused and focused.address == address and not Submap.may_edit()
+    if is_selected and not has_left_field then
+      for _, key in ipairs(keys_to_target(text, motion, count, is_repeat, class)) do
+        Hypr.send(key[1], key[2], window)
+      end
+    end
     if running == find then running = nil end
-    if find.holds_mode then Hypr.normal() end
-    find.holds_mode = false
+    if not find.holds_mode then return end
+    if find.leaves_vim then return exit_vim() end
+    Hypr.normal()
   end
 
-  select_to_line_edge(window, motion.is_backward, function(text)
-    local focused = hl.get_active_window()
-    local has_left_field = focused and focused.address == address and not Submap.may_edit()
-    -- The arrows would move among the files.
-    if has_left_field then return release_mode() end
-
-    for _, key in ipairs(keys_to_target(text, motion, count, is_repeat, class)) do
-      Hypr.send(key[1], key[2], window)
-    end
-    release_mode()
-  end)
-  hl.timer(release_mode, { timeout = HOLD_TIMEOUT_MS, type = "oneshot" })
+  read_to_line_edge(function()
+    if is_over then return end
+    is_selected = true
+    local shortcut = motion.is_backward and SEL.to_bol or SEL.to_eol
+    Hypr.send(shortcut[1], shortcut[2], window)
+  end, land)
+  hl.timer(function() land("") end, { timeout = HOLD_TIMEOUT_MS, type = "oneshot" })
 end
 
 ---Send a find to the vim or shell in a terminal, which knows its own line.
@@ -325,6 +333,12 @@ function FindChar.cancel()
   if running then return end
   asked = nil
   Hypr.normal()
+end
+
+---Leave vim mode, but not before a find on its way has let go of the text: the next key would replace it in the app.
+function FindChar.exit_vim()
+  if not (running and running.holds_mode) then return exit_vim() end
+  running.leaves_vim = true
 end
 
 ---Another mode has taken over, or vim mode is off. A find on its way still puts the caret back.
