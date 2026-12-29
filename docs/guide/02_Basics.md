@@ -81,7 +81,8 @@ Type numbers before motions/operators to repeat them:
 Differences from vim:
 
 - A line is a row on screen, so a wrapped line counts once for each of its rows
-- `d$`, `d0`, `dG` and `dgg`, also with `c` and `y`, ignore a count
+- `d$`, `dG` and `dgg`, also with `c` and `y`, ignore a count
+- On the last line, `2dd`, `2yy` and `2cc` act on that line. Vim does nothing when there is no line below
 - After `yy`, with or without a count, the cursor is below the yanked lines. Vim leaves it where it was
 - In a Qt editor a count near 1000 can finish before the app has selected it all, and the register keeps its old text
 
