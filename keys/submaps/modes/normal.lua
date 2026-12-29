@@ -12,7 +12,6 @@ local LEADER, ACT, EXIT = common.keys()
 local send = Hypr.send
 local cc = vim.count.clear_then_fn
 local vm = vim.motion.action
-local vm_seq = vim.motion.action_seq
 local SEL = vim.motion.shortcuts.SELECT
 
 ---Send a `{mods, key}` pair [count] times via send_batch (20ms spacing).
@@ -55,6 +54,7 @@ local function change_eol()
   Hypr.send_burst({ SEL.to_eol }, function() vim.registers.handle_delete("INSERT") end)
 end
 local function delete_eol()
+  vim.count.clear()
   Hypr.send_burst({ SEL.to_eol }, function() vim.registers.handle_delete("NORMAL") end)
 end
 local function delete_before()
@@ -70,8 +70,19 @@ local function delete_under()
   Hypr.send_burst(cmds, function() vim.registers.handle_delete("NORMAL") end)
 end
 local function paste()         vim.registers.handle_paste("CTRL", "v", "NORMAL", vim.count.get()) end
-local function indent_line()   Hypr.send_batch({ { "", "HOME" }, { "", "TAB" } }) end
-local function unindent_line() Hypr.send_batch({ { "", "HOME" }, { "SHIFT", "TAB" } }) end
+local function indent_line()   vim.count.clear() Hypr.send_batch({ { "", "HOME" }, { "", "TAB" } }) end
+local function unindent_line() vim.count.clear() Hypr.send_batch({ { "", "HOME" }, { "SHIFT", "TAB" } }) end
+
+---@param key string  arrow to send with Ctrl, [count] times
+local function ctrl_arrow(key)
+  return function()
+    local cmds = {}
+    for _ = 1, vim.count.get() do
+      cmds[#cmds + 1] = { "CTRL", key }
+    end
+    Hypr.send_burst(cmds)
+  end
+end
 
 -- ── Misc ──────────────────────────────────────────────────────────────────────
 local function line_start()     vim.count.clear() send("", "HOME") end
@@ -88,7 +99,7 @@ local function escape_normal()
   -- Pass the real key: a sent Escape loses its key-up while Escape is held, and the app then repeats it forever.
   return { pass_event = true }
 end
-local function alt_passthrough(key) return function() send("ALT", key) end end
+local function alt_passthrough(key) return cc(function() send("ALT", key) end) end
 -- stylua: ignore end
 
 Submap.define({
@@ -116,10 +127,10 @@ Submap.define({
     Bind.key("SHIFT + j",  function() send_all_n({ { "", "HOME" }, { "", "DOWN" } }) end, "Down to next line start", { repeating = true })
     Bind.key("SHIFT + k",  function() send_all_n({ { "CTRL", "UP" },   { "", "HOME" } }) end, "Up to prev line start",   { repeating = true })
     Bind.key("SHIFT + l",  vm("$", { clear_count = true }),  "End of line")
-    Bind.key("CTRL + h",   vm_seq({ { "CTRL", "LEFT" } }), "Ctrl left", { repeating = true })
-    Bind.key("CTRL + j",   vm_seq({ { "CTRL", "DOWN" } }), "Ctrl down", { repeating = true })
-    Bind.key("CTRL + k",   vm_seq({ { "CTRL", "UP" } }), "Ctrl up", { repeating = true })
-    Bind.key("CTRL + l",   vm_seq({ { "CTRL", "RIGHT" } }), "Ctrl right", { repeating = true })
+    Bind.key("CTRL + h",   ctrl_arrow("LEFT"), "Ctrl left", { repeating = true })
+    Bind.key("CTRL + j",   ctrl_arrow("DOWN"), "Ctrl down", { repeating = true })
+    Bind.key("CTRL + k",   ctrl_arrow("UP"), "Ctrl up", { repeating = true })
+    Bind.key("CTRL + l",   ctrl_arrow("RIGHT"), "Ctrl right", { repeating = true })
     Bind.key("b",          vm("b"),  "Prev word",        { repeating = true })
     Bind.key("e",          vm("e"),  "Next end of word", { repeating = true })
     Bind.key("w",          vm("w"),  "Next word",        { repeating = true })
@@ -220,9 +231,9 @@ Submap.define({
       { "SHIFT + COMMA",  unindent_line, "Unindent line", { repeating = true } },
 
       -- GUI passthrough / helpers
-      { "tab",         Bind.pass()       },
-      { "SHIFT + tab", Bind.pass()       },
-      { "RETURN",      Bind.pass()       },
+      { "tab",         cc(Bind.pass())   },
+      { "SHIFT + tab", cc(Bind.pass())   },
+      { "RETURN",      cc(Bind.pass())   },
       { "q",           escape_gui },
       { "CTRL + q",    Submap.switch("NORMAL") },
       { "CTRL + c",    escape_gui },
