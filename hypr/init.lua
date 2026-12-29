@@ -108,7 +108,7 @@ end
 --- @class HyprVimPendingCommand
 --- @field extra_read_ms integer  added to the clipboard read, for an app still busy with a long selection
 --- @field is_in_window  fun(): boolean  whether its window still has the focus
---- @field finish        fun(mode: string)  enter its end mode, unless the user has moved on
+--- @field finish        fun(mode: string)  enter its end mode once, unless the user has moved on
 --- @field drop          fun()  give up before the edit; an operator does not stay waiting
 
 --- @param extra_read_ms? integer
@@ -121,8 +121,10 @@ function Hyprland.begin_command(extra_read_ms)
 
   function command.is_in_window() return active_address()[1] == window end
 
+  local is_finished = false
   function command.finish(end_mode)
-    if not is_current() then return end
+    if is_finished or not is_current() then return end
+    is_finished = true
     is_returning = true
     Submap.enter(end_mode)
     is_returning = false

@@ -84,7 +84,7 @@ Differences from vim:
 - `d$`, `dG` and `dgg`, also with `c` and `y`, ignore a count
 - On the last line, `2dd`, `2yy` and `2cc` act on that line. Vim does nothing when there is no line below
 - After `yy`, with or without a count, the cursor is below the yanked lines. Vim leaves it where it was
-- With a count above 50 the register fills later, about 4 seconds after `999dd`. Until then a paste gives the old text, and another delete or leaving vim mode can put the wrong text in the register. In a Qt editor a count near 1000 can take even longer, and the register then keeps its old text
+- With a count above 50 the register fills later, about 4 seconds after `999dd`. A `p` typed before then pastes the old text and also keeps the cut or copied text out of the register. Another delete or yank, or leaving vim mode, can put the wrong text in it. In a Qt editor a count near 1000 can take even longer, and the register then keeps its old text
 
 ## ✂️ Operators
 
