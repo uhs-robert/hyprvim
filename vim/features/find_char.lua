@@ -166,24 +166,30 @@ local function empty_primary_later(path)
 end
 
 ---Select from the caret to the line edge and read it.
----@param select fun()              sends the key that selects
+---@param select fun(): boolean     sends the key that selects, unless the find has ended; whether it did
 ---@param cb     fun(text: string)  "" at the line edge and in an app that does not share its selection
 local function read_to_line_edge(select, cb)
   local path = Utils.tmp_path("find-char")
   newest_text = path
   local wait_for_text =
     [[while ! [ -s "$0" ]; do wl-paste --primary --no-newline >"$0" 2>/dev/null || sleep 0.005; done]]
+  local has_selected = false
   local call = Callback.register(function()
     local file = io.open(path, "r")
     local text = file and file:read("*a") or ""
     if file then file:close() end
-    empty_primary_later(path)
+    -- Otherwise the text is a selection of the user's own.
+    if has_selected then
+      empty_primary_later(path)
+    else
+      os.remove(path)
+    end
     cb(text:match("^[^\r\n]*"))
   end)
   Hypr.exec(table.concat({
     -- or an older selection would be read
     "wl-copy --primary --clear",
-    "hyprctl eval " .. Utils.sh_escape((Callback.register(select))),
+    "hyprctl eval " .. Utils.sh_escape((Callback.register(function() has_selected = select() end))),
     string.format("timeout %s sh -c %s %s", SELECTION_TIMEOUT_S, Utils.sh_escape(wait_for_text), Utils.sh_escape(path)),
     "hyprctl eval " .. Utils.sh_escape(call),
   }, "; "))
@@ -262,16 +268,16 @@ local function run(motion, count, is_repeat)
       end
     end
     if running == find then running = nil end
-    if not find.holds_mode then return end
+    -- Also when the focus has brought another mode since.
     if find.leaves_vim then return exit_vim() end
-    Hypr.normal()
+    if find.holds_mode then Hypr.normal() end
   end
 
   read_to_line_edge(function()
-    if is_over then return end
-    is_selected = true
+    is_selected = find.holds_mode and not is_over
     local shortcut = motion.is_backward and SEL.to_bol or SEL.to_eol
-    Hypr.send(shortcut[1], shortcut[2], window)
+    if is_selected then Hypr.send(shortcut[1], shortcut[2], window) end
+    return is_selected
   end, land)
   hl.timer(function() land("") end, { timeout = HOLD_TIMEOUT_MS, type = "oneshot" })
 end
