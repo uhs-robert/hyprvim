@@ -75,6 +75,8 @@ function Clipboard.write_primary(text) write_selection("--primary ", text) end
 local save_generation = 0
 -- Whether the newest save is still waiting; its file only appears some time after it starts.
 local is_saving = false
+-- Callbacks for when the newest save ends, also when it was voided.
+local save_waiters = {}
 
 ---Save the current clipboard so it can be restored when vim mode exits.
 ---Called when NORMAL is entered from the reset (non-vim) state, or later with nothing saved, as after NAVIGATE.
@@ -82,15 +84,28 @@ function Clipboard.save_pre_vim()
   save_generation = save_generation + 1
   local generation = save_generation
   is_saving = true
+  local waiters = {}
+  save_waiters = waiters
   read_selection("", 50, function(content)
-    if generation ~= save_generation then return end
-    is_saving = false
-    local out = io.open(Clipboard.pre_vim_path(), "w")
-    if out then
-      out:write(content)
-      out:close()
+    if generation == save_generation then
+      is_saving = false
+      local out = io.open(Clipboard.pre_vim_path(), "w")
+      if out then
+        out:write(content)
+        out:close()
+      end
+    end
+    for _, waiter in ipairs(waiters) do
+      waiter()
     end
   end)
+end
+
+---Call `cb` once no save is waiting to read the clipboard.
+---@param cb fun()
+function Clipboard.after_save(cb)
+  if not is_saving then return cb() end
+  save_waiters[#save_waiters + 1] = cb
 end
 
 ---Whether a clipboard is saved for vim exit, or about to be.

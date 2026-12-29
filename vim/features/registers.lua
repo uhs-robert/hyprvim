@@ -172,12 +172,14 @@ local function settle_later(command, registers, settle_ms, work)
   hl.timer(start, { timeout = settle_ms + command.extra_read_ms, type = "oneshot" })
 end
 
----Finish the clipboard work of the last cut or copy, then call `cb`. Needed before anything else changes the clipboard.
+---Finish the clipboard work of the last cut or copy, and the save of the user's clipboard, then call `cb`. Needed before
+---anything else changes the clipboard. Callbacks run in the order they came, which keeps the restore of a session that
+---ends ahead of the save of the next one.
 ---A long selection is not waited for: that can take seconds, and an early read would get older text.
 ---@param cb fun()
 function Registers.settle(cb)
-  if not unsettled or unsettled.command.extra_read_ms > 0 then return cb() end
-  unsettled.settle(cb)
+  if not unsettled or unsettled.command.extra_read_ms > 0 then return Clipboard.after_save(cb) end
+  unsettled.settle(function() Clipboard.after_save(cb) end)
 end
 
 ---Save what the app just cut or copied: to the unnamed register, and to `reg` or else the history.

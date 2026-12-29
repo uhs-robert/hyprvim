@@ -301,7 +301,7 @@ Submap.define({
     vim.registers.clear_pending()
     -- A value left by an earlier session must not replace the files now on the clipboard.
     if ctx.from == "reset" then
-      Clipboard.drop_pre_vim()
+      vim.registers.settle(Clipboard.drop_pre_vim)
       toggling_in = nil
     end
   end,
