@@ -110,7 +110,7 @@ Submap.define({
     -- A command or a cancelled operator that left its count behind must not repeat the next motion.
     vim.count.clear()
     local Clipboard = require("hyprvim.lib.clipboard") ---@class Clipboard
-    if ctx.from == "reset" or not Clipboard.has_pre_vim() then Clipboard.save_pre_vim() end
+    if ctx.from == "reset" or not Clipboard.has_pre_vim() then vim.registers.settle(Clipboard.save_pre_vim) end
   end,
   on_exit = function(ctx)
     -- An operator may cut soon, and would have to wait for this then. Other modes leave a slow app its time.
