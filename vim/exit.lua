@@ -6,7 +6,7 @@ local Clipboard = require("hyprvim.lib.clipboard") ---@class Clipboard
 
 ---Exit vim mode entirely
 return function()
-  Clipboard.restore_pre_vim()
+  require("hyprvim.vim.features.registers").settle(Clipboard.restore_pre_vim)
   Submap.reset()
   Submap.previous = nil
 end

@@ -82,7 +82,6 @@ function Hyprland.send_batch(shortcuts, delay_ms, cb)
   if cb then hl.timer(cb, { timeout = (delay_ms or DEFAULT_DELAY_MS) * #shortcuts, type = "oneshot" }) end
 end
 
-local BURST_SETTLE_MS = 50
 -- Qt takes a few ms per selection key, so the cut behind hundreds of them is late on the clipboard.
 local LONG_BURST_KEYS, LONG_BURST_MS_PER_KEY = 50, 4
 -- For a hyprctl that never calls back.
@@ -143,9 +142,10 @@ end
 --- Send shortcuts in one hyprctl --batch (single IPC round, no inter-key delay).
 --- IPC dispatch escapes the bind handler's input-processing context, avoiding the
 --- stuck-key race with the physical key release (LibreOffice autorepeat runaway).
---- The same batch calls back, so `cb` can't run ahead of the keys however late hyprctl is.
+--- The same batch calls back, so `cb` can't run ahead of the keys however late hyprctl is. With no keys, `cb` still gets
+--- out of the bind handler: Hyprland runs a handler that sends keys again on key-up, to release them.
 --- @param shortcuts {[1]: string, [2]: string, [3]?: string}[] entries as {mods, key[, window]}
---- @param cb      fun(command: HyprVimPendingCommand)|nil called shortly after the keys were sent
+--- @param cb      fun(command: HyprVimPendingCommand)|nil called right after the keys were sent
 --- @param on_drop fun()|nil called instead of `cb` when hyprctl fails or the focus moved; defaults to `command.drop`
 function Hyprland.send_burst(shortcuts, cb, on_drop)
   shortcuts = unless_leaves_field(shortcuts)
@@ -158,31 +158,34 @@ function Hyprland.send_burst(shortcuts, cb, on_drop)
       s[3] or "activewindow"
     )
   end
-  if cb then
-    local command = Hyprland.begin_command(#parts > LONG_BURST_KEYS and #parts * LONG_BURST_MS_PER_KEY or 0)
-    local drop = on_drop or command.drop
-    local has_keys = #parts > 0
-    local keys_sent, is_timed_out = false, false
-    local function run()
-      keys_sent = true
-      -- The keys went to whichever window had the focus by now, not when the user typed the command.
-      local receiver = active_address()[1]
-      local is_misdirected = not command.is_in_window()
-      hl.timer(function()
-        if not (is_timed_out or is_misdirected) and command.is_in_window() then return cb(command) end
-        if has_keys then deselect(receiver) end
-        if not is_timed_out then drop() end
-      end, { timeout = BURST_SETTLE_MS, type = "oneshot" })
-    end
-    if not has_keys then return run() end
+  local function send() hl.dispatch(hl.dsp.exec_cmd("hyprctl --batch " .. sh_escape(table.concat(parts, " ; ")))) end
+  if not cb then
+    if #parts > 0 then send() end
+    return
+  end
+
+  local command = Hyprland.begin_command(#parts > LONG_BURST_KEYS and #parts * LONG_BURST_MS_PER_KEY or 0)
+  local drop = on_drop or command.drop
+  local has_keys = #parts > 0
+  local keys_sent, is_timed_out = false, false
+  -- The app handles its keys in order, so whatever `cb` sends needs no wait for the selection.
+  local function run()
+    keys_sent = true
+    if command.is_in_window() and not is_timed_out then return cb(command) end
+    -- The keys went to whichever window has the focus now, not when the user typed the command.
+    if has_keys then deselect(active_address()[1]) end
+    if not is_timed_out then drop() end
+  end
+  -- `cb` may cut or copy, which would hide the last cut from its register.
+  require("hyprvim.vim.features.registers").settle(function()
     parts[#parts + 1] = "eval " .. Callback.register(run)
+    send()
     hl.timer(function()
       if keys_sent then return end
       is_timed_out = true
       drop()
     end, { timeout = BURST_TIMEOUT_MS, type = "oneshot" })
-  end
-  if #parts > 0 then hl.dispatch(hl.dsp.exec_cmd("hyprctl --batch " .. sh_escape(table.concat(parts, " ; ")))) end
+  end)
 end
 
 --- @param name string submap name
