@@ -207,12 +207,12 @@ fx          - Go to the next 'x' on the line
 t(          - Go right in front of the next '('
 ```
 
-HyprVim selects the text up to the line end or start, reads it and moves the cursor with the arrow keys. This empties the primary selection, which the middle mouse button pastes. The clipboard and the registers stay as they are.
+HyprVim selects the text up to the line end or start, reads it and moves the cursor with the arrow keys. This empties the primary selection, which the middle mouse button pastes. The `*` register is that selection, so it is emptied too. The clipboard and the other registers stay as they are.
 
 Differences from vim:
 
 - On a wrapped line only the row that you see is searched
-- Keys typed before the cursor lands are ignored. That takes about 0.04 seconds, longer on a busy machine, and 0.3 seconds when the cursor is already at the end that it searches towards
+- Keys typed before the cursor lands are ignored. That takes about 0.04 seconds, longer on a busy machine, and 0.3 seconds when the cursor is already at the end that it searches towards. `SUPER+ESC` leaves HyprVim once the cursor has landed
 - In some password fields, or while an app hangs, the cursor can jump to the end or start of the line
 - On an empty line in Firefox, `f` and `t` go to the line above
 - After some Hindi letters the cursor lands one character too far. On a line that starts with Hebrew it lands wrong in Firefox and does not move in GTK 4 apps
