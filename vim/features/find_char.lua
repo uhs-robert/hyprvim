@@ -101,6 +101,12 @@ local function reversed(list)
   return result
 end
 
+---Whether a find stops at this character. As in vim, a combining mark does not matter: `fe` finds the é made of two parts.
+---@param step string
+---@param char string
+---@return boolean
+local function is_match(step, char) return step:sub(1, #char) == char end
+
 ---Arrow presses from the caret to the count-th match.
 ---@param steps     string[]    `caret_steps` from the caret on, in the direction of the motion
 ---@param motion    CharMotion
@@ -111,10 +117,12 @@ local function presses_to(steps, motion, count, is_repeat)
   -- Forward, the first one is the character under the cursor, which vim does not search.
   local first = motion.is_backward and 1 or 2
   -- As in vim, `;` after `t` passes a match right next to the cursor. It would never move again otherwise.
-  if is_repeat and motion.is_till and count == 1 and steps[first] == motion.char then first = first + 1 end
+  if is_repeat and motion.is_till and count == 1 and is_match(steps[first] or "", motion.char) then
+    first = first + 1
+  end
 
   for i = first, #steps do
-    if steps[i] == motion.char then count = count - 1 end
+    if is_match(steps[i], motion.char) then count = count - 1 end
     if count == 0 then
       local presses = motion.is_backward and i or i - 1
       return motion.is_till and presses - 1 or presses
@@ -183,7 +191,10 @@ end
 
 ---@param class string
 ---@return boolean
-local function is_libreoffice(class) return class:find("^libreoffice") ~= nil or class:find("^soffice") ~= nil end
+local function is_libreoffice(class)
+  class = class:lower()
+  return class:find("libreoffice", 1, true) ~= nil or class:find("^soffice") ~= nil
+end
 
 ---Keys that let go of the selection and take the caret to the target, or back to where it was without one.
 ---@param text      string
