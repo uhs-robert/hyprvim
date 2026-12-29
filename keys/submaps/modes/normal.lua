@@ -170,18 +170,18 @@ Submap.define({
       { "GRAVE",      goto_mark, "+Marks then exit" },
 
       -- Find
-      { "f",             cc(vim.find.char_forward),    "Find char forward"        },
-      { "SHIFT + f",     cc(vim.find.char_backward),   "Find char backward"       },
-      { "t",             cc(vim.find.char_till_forward),    "Find till forward"        },
-      { "SHIFT + t",     cc(vim.find.char_till_backward),   "Find till backward"       },
+      { "f",             vim.find_char.forward,        "Find char on line"         },
+      { "SHIFT + f",     vim.find_char.backward,       "Find char on line, back"   },
+      { "t",             vim.find_char.till_forward,   "Till char on line"         },
+      { "SHIFT + t",     vim.find_char.till_backward,  "Till char on line, back"   },
       { "n",             cc(vim.find.next_search),     "Next match"               },
       { "SHIFT + n",     cc(vim.find.prev_search),     "Prev match"               },
       { "SLASH",         cc(vim.find.search_forward),  "Search forward"           },
       { "SHIFT + SLASH", cc(vim.find.search_backward), "Search backward"          },
       { "SHIFT + 8",     cc(vim.find.forward_word),    "Search word forward (*)"  },
       { "SHIFT + 3",     cc(vim.find.backward_word),   "Search word backward (#)" },
-      { "SEMICOLON",     cc(vim.find.next_char),       "Repeat find (;)"          },
-      { "COMMA",         cc(vim.find.prev_char),       "Reverse find (,)"         },
+      { "SEMICOLON",     vim.find_char.next,           "Repeat f/t (;)"           },
+      { "COMMA",         vim.find_char.previous,       "Repeat f/t, reversed (,)" },
 
       -- Commands
       { "R",                 Submap.switch("R-CHAR"), "+Replace Char"   },

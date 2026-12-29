@@ -46,6 +46,7 @@ local Vim = {
   marks       = features.marks,
   registers   = features.registers,
   find        = features.find,
+  find_char   = features.find_char,
   replace     = features.replace,
   -- commands
   command     = commands.command,
