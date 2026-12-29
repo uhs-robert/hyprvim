@@ -30,16 +30,13 @@ local function run_replace(text, n)
     hl.timer(function()
       local function restore()
         Clipboard.write(backup)
-        Hypr.normal()
+        -- A mode the user entered meanwhile stays.
+        if Submap.is_suspended() or Submap.is_idle() then Hypr.normal() end
       end
       Hypr.send_burst(sel, function()
         if Submap.may_edit() then Hypr.send("CTRL", "V") end
         hl.timer(restore, { timeout = restore_delay(n), type = "oneshot" })
-      end, function()
-        Clipboard.write(backup)
-        -- A mode the user entered meanwhile stays.
-        if Submap.is_suspended() or Submap.is_idle() then Hypr.normal() end
-      end)
+      end, restore)
     end, { timeout = CLIP_SETTLE_MS, type = "oneshot" })
   end)
 end

@@ -83,97 +83,69 @@ function Hyprland.send_batch(shortcuts, delay_ms, cb)
 end
 
 local BURST_SETTLE_MS = 50
--- The callback means the compositor has the keys, not that the app is through them: Qt takes a few ms per selection key,
--- and a register read behind hundreds of them would find the old clipboard.
+-- Qt takes a few ms per selection key, so the cut behind hundreds of them is late on the clipboard.
 local LONG_BURST_KEYS, LONG_BURST_MS_PER_KEY = 50, 4
 -- For a hyprctl that never calls back.
 local BURST_TIMEOUT_MS = 3000
 
----Collapse what a dropped burst selected, so that nothing typed next replaces it.
---- @param window string|nil  address of the window that has the selection
+---Collapse what a dropped command selected, so that nothing typed next replaces it.
+---@param window string|nil  address of the window that has the selection
 local function deselect(window)
   if not window then return end
   hl.dispatch(hl.dsp.send_shortcut({ mods = "", key = "LEFT", window = "address:" .. window }))
 end
 
---- Bursts whose callback has not run yet.
---- @type table<table, { submap: string, window: string|nil, on_cancel: fun()|nil, keys_sent: boolean }>
-local pending = {}
-local is_watching = false
+-- How often NORMAL began by the user's hand, as with Escape. Tells the DELETE of a finished `dd` from one started since.
+local user_normals = 0
+local is_returning = false
 
----An operator whose command was dropped must not stay waiting for its motion.
----@param submap string  the mode that sent the burst
-local function leave_operator(submap)
-  local spec = Submap.registry[submap]
-  if spec and spec.operator and Submap.current == submap then Submap.enter("NORMAL") end
+--- Called whenever NORMAL begins.
+function Hyprland.note_normal()
+  if not is_returning then user_normals = user_normals + 1 end
 end
 
----@param burst table
-local function cancel(burst)
-  local info = pending[burst]
-  if not info then return end
-  pending[burst] = nil
-  -- Keys still on their way would select again; their callback deselects then.
-  if info.keys_sent then deselect(info.window) end
-  if info.on_cancel then return info.on_cancel() end
-  -- An operator's register is for this command only.
-  require("hyprvim.vim.features.registers").clear_pending()
-end
+--- A command that finishes on timers, tied to the mode and window it began in.
+--- @class HyprVimPendingCommand
+--- @field extra_read_ms integer  added to the clipboard read, for an app still busy with a long selection
+--- @field is_in_window  fun(): boolean  whether its window still has the focus
+--- @field finish        fun(mode: string)  enter its end mode, unless the user has moved on
+--- @field drop          fun()  give up before the edit; an operator does not stay waiting
 
---- Whether the mode that sent a burst is over. Its own sub-modes are part of it, and so are the operators of NORMAL: an
---- `x` still on its way must survive the `d` typed right after it.
----@param from string
----@param to string
----@return boolean
-local function has_ended(from, to)
-  if to == from or to:find(from .. "-", 1, true) == 1 then return false end
-  local spec = Submap.registry[to]
-  return not (from == "NORMAL" and spec and spec.operator)
-end
+--- @param extra_read_ms? integer
+--- @return HyprVimPendingCommand
+function Hyprland.begin_command(extra_read_ms)
+  local mode, normals, window = Submap.current, user_normals, active_address()[1]
+  local command = { extra_read_ms = extra_read_ms or 0 }
 
---- Cancel what waits for a burst: all of it, or what `is_due` picks.
----@param is_due? fun(info: { submap: string, window: string|nil }): boolean
-local function cancel_where(is_due)
-  local due = {}
-  for burst, info in pairs(pending) do
-    if not is_due or is_due(info) then due[#due + 1] = burst end
+  local function is_current() return Submap.current == mode and user_normals == normals end
+
+  function command.is_in_window() return active_address()[1] == window end
+
+  function command.finish(end_mode)
+    if not is_current() then return end
+    is_returning = true
+    Submap.enter(end_mode)
+    is_returning = false
   end
-  for _, burst in ipairs(due) do
-    cancel(burst)
+
+  function command.drop()
+    if not is_current() then return end
+    require("hyprvim.vim.features.registers").clear_pending()
+    local spec = Submap.registry[mode]
+    if spec and spec.operator then command.finish("NORMAL") end
   end
-end
 
-local function watch()
-  if is_watching then return end
-  is_watching = true
-  hl.on("keybinds.submap", function()
-    local current = hl.get_current_submap()
-    cancel_where(function(info) return has_ended(info.submap, current) end)
-  end)
-  hl.on("window.active", function()
-    local address = active_address()[1]
-    local from
-    cancel_where(function(info)
-      if info.window == address then return false end
-      from = info.submap
-      return true
-    end)
-    if from then leave_operator(from) end
-  end)
+  return command
 end
-
---- Cancel every callback that still waits for its burst.
-function Hyprland.cancel_bursts() cancel_where() end
 
 --- Send shortcuts in one hyprctl --batch (single IPC round, no inter-key delay).
 --- IPC dispatch escapes the bind handler's input-processing context, avoiding the
 --- stuck-key race with the physical key release (LibreOffice autorepeat runaway).
---- The same batch calls back, so `cb` can't run ahead of the keys however late hyprctl is. It is dropped when the mode
---- ends or another window gets the focus before then.
+--- The same batch calls back, so `cb` can't run ahead of the keys however late hyprctl is.
 --- @param shortcuts {[1]: string, [2]: string, [3]?: string}[] entries as {mods, key[, window]}
---- @param cb        fun()|nil called shortly after the keys were sent
---- @param on_cancel fun()|nil called instead of `cb` when it is dropped; defaults to forgetting the pending register
-function Hyprland.send_burst(shortcuts, cb, on_cancel)
+--- @param cb      fun(command: HyprVimPendingCommand)|nil called shortly after the keys were sent
+--- @param on_drop fun()|nil called instead of `cb` when hyprctl fails or the focus moved; defaults to `command.drop`
+function Hyprland.send_burst(shortcuts, cb, on_drop)
   shortcuts = unless_leaves_field(shortcuts)
   local parts = {}
   for _, s in ipairs(shortcuts) do
@@ -185,27 +157,27 @@ function Hyprland.send_burst(shortcuts, cb, on_cancel)
     )
   end
   if cb then
-    watch()
-    local burst = {}
-    local info = { submap = hl.get_current_submap(), window = active_address()[1], on_cancel = on_cancel }
-    info.keys_sent = false
-    pending[burst] = info
-    local wait = BURST_SETTLE_MS + (#parts > LONG_BURST_KEYS and #parts * LONG_BURST_MS_PER_KEY or 0)
+    local command = Hyprland.begin_command(#parts > LONG_BURST_KEYS and #parts * LONG_BURST_MS_PER_KEY or 0)
+    local drop = on_drop or command.drop
+    local has_keys = #parts > 0
+    local keys_sent, is_timed_out = false, false
     local function run()
-      info.keys_sent = true
-      if not pending[burst] then return #parts > 0 and deselect(info.window) end
+      keys_sent = true
+      -- The keys went to whichever window had the focus by now, not when the user typed the command.
+      local receiver = active_address()[1]
+      local is_misdirected = not command.is_in_window()
       hl.timer(function()
-        if not pending[burst] then return end
-        pending[burst] = nil
-        cb()
-      end, { timeout = wait, type = "oneshot" })
+        if not (is_timed_out or is_misdirected) and command.is_in_window() then return cb(command) end
+        if has_keys then deselect(receiver) end
+        if not is_timed_out then drop() end
+      end, { timeout = BURST_SETTLE_MS, type = "oneshot" })
     end
-    if #parts == 0 then return run() end
+    if not has_keys then return run() end
     parts[#parts + 1] = "eval " .. Callback.register(run)
     hl.timer(function()
-      if info.keys_sent then return end
-      cancel(burst)
-      leave_operator(info.submap)
+      if keys_sent then return end
+      is_timed_out = true
+      drop()
     end, { timeout = BURST_TIMEOUT_MS, type = "oneshot" })
   end
   if #parts > 0 then hl.dispatch(hl.dsp.exec_cmd("hyprctl --batch " .. sh_escape(table.concat(parts, " ; ")))) end
