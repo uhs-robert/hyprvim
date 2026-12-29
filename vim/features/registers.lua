@@ -125,12 +125,109 @@ local function push_numbered(content)
   reg_write("1", content)
 end
 
----End a command's mode with its edit when the user can't be kept waiting for the register: the app takes its keys in
----order, so whatever is typed now lands after the edit. In the operator's mode it would run as more motions.
+--- A cut or copy that still has clipboard work ahead: reading its text into the registers, or putting the old clipboard back.
+--- @class UnsettledEdit
+--- @field command   HyprVimPendingCommand
+--- @field registers table<string, boolean>  the ones that will hold its text
+--- @field settle    fun(cb: fun())  do the work as soon as the app allows it, then call `cb`
+
+---@type UnsettledEdit|nil the latest one
+local unsettled
+
+-- The app needs a moment to put a cut or copy on the clipboard. The long waits are for a slow app and end early when
+-- something else needs the clipboard.
+local MIN_SETTLE_MS, YANK_SETTLE_MS, CUT_SETTLE_MS = 30, 150, 200
+local WRITE_SETTLE_MS = 50
+
 ---@param command HyprVimPendingCommand
----@param return_mode string
-local function finish_before_read(command, return_mode)
-  if return_mode == "INSERT" or command.extra_read_ms > 0 then command.finish(return_mode) end
+---@param registers table<string, boolean>
+---@param settle_ms integer
+---@param work fun(done: fun())
+local function settle_later(command, registers, settle_ms, work)
+  local waiters = {}
+  local is_ready, is_started = false, false
+  local edit = { command = command, registers = registers }
+
+  local function start()
+    if is_started then return end
+    is_started = true
+    work(function()
+      if unsettled == edit then unsettled = nil end
+      for _, waiter in ipairs(waiters) do
+        waiter()
+      end
+    end)
+  end
+
+  function edit.settle(cb)
+    waiters[#waiters + 1] = cb
+    if is_ready then start() end
+  end
+
+  unsettled = edit
+  hl.timer(function()
+    is_ready = true
+    if #waiters > 0 then start() end
+  end, { timeout = MIN_SETTLE_MS, type = "oneshot" })
+  hl.timer(start, { timeout = settle_ms + command.extra_read_ms, type = "oneshot" })
+end
+
+---Finish the clipboard work of the last cut or copy, then call `cb`. Needed before anything else changes the clipboard.
+---A long selection is not waited for: that can take seconds, and an early read would get older text.
+---@param cb fun()
+function Registers.settle(cb)
+  if not unsettled or unsettled.command.extra_read_ms > 0 then return cb() end
+  unsettled.settle(cb)
+end
+
+---Save what the app just cut or copied: to the unnamed register, and to `reg` or else the history.
+---@param command HyprVimPendingCommand
+---@param reg string
+---@param settle_ms integer
+---@param history string  the register that shows the newest history entry
+---@param save_history fun(content: string)
+local function save_later(command, reg, settle_ms, history, save_history)
+  local registers = { [reg] = reg ~= "/", [DEFAULT_REG] = true }
+  if reg == DEFAULT_REG then registers[history] = true end
+
+  settle_later(command, registers, settle_ms, function(done)
+    Clipboard.read_async(1, function(content)
+      if content == "" then return done() end
+      if reg == "*" then
+        Clipboard.write_primary(content)
+      else
+        reg_write(reg, content)
+      end
+      if reg == DEFAULT_REG then
+        save_history(content)
+      else
+        reg_write(DEFAULT_REG, content)
+      end
+      if reg == "+" then
+        -- Persist to pre-vim file so content survives vim exit via restore_pre_vim.
+        local f = io.open(Clipboard.pre_vim_path(), "w")
+        if f then
+          f:write(content)
+          f:close()
+        end
+      end
+      done()
+    end)
+  end)
+end
+
+---Black hole: run `edit`, then put the clipboard back as it was.
+---@param command HyprVimPendingCommand
+---@param edit fun(): boolean  false when nothing was sent
+local function edit_without_register(command, edit)
+  Clipboard.read_async(1, function(backup)
+    if not command.is_in_window() then return command.drop() end
+    if not edit() then return end
+    settle_later(command, {}, CUT_SETTLE_MS, function(done)
+      Clipboard.write(backup)
+      hl.timer(done, { timeout = WRITE_SETTLE_MS, type = "oneshot" })
+    end)
+  end)
 end
 
 ---Handle yank: send the copy shortcut, then async-save the clipboard to the pending
@@ -138,123 +235,53 @@ end
 ---@param mods string modifiers for the copy shortcut (e.g. `"CTRL"`)
 ---@param key string key for the copy shortcut (e.g. `"c"`)
 ---@param opts? { return_mode?: string, collapse?: boolean } `return_mode`: submap to
---- switch to after saving (default `"NORMAL"`); `collapse`: send LEFT after the copy
+--- switch to with the copy (default `"NORMAL"`); `collapse`: send LEFT after the copy
 --- to collapse the selection (vim moves the cursor to the start of the yanked text)
 ---@param command? HyprVimPendingCommand from `send_burst`, when it made the selection
 function Registers.handle_yank(mods, key, opts, command)
+  if not command then
+    return Hypr.send_burst({}, function(started) Registers.handle_yank(mods, key, opts, started) end)
+  end
   opts = opts or {}
-  command = command or Hypr.begin_command()
-  local return_mode = opts.return_mode or "NORMAL"
-  local collapse = opts.collapse
   local reg = Registers.get_pending()
   Registers.clear_pending()
   require("hyprvim.whichkey").cancel_pending()
 
   local function copy()
     Hypr.send(mods, key)
-    if collapse then Hypr.send("", "LEFT") end
-    finish_before_read(command, return_mode)
+    if opts.collapse then Hypr.send("", "LEFT") end
+    command.finish(opts.return_mode or "NORMAL")
+    return true
   end
 
-  -- Black hole: capture clipboard before copy, copy, restore clipboard.
-  if reg == "_" then
-    -- 200ms (matching the read delay below)
-    Clipboard.read_async(50, function(backup)
-      if not command.is_in_window() then return command.drop() end
-      copy()
-      hl.timer(function()
-        Clipboard.write(backup)
-        command.finish(return_mode)
-      end, { timeout = 200 + command.extra_read_ms, type = "oneshot" })
-    end)
-    return
-  end
-
+  if reg == "_" then return edit_without_register(command, copy) end
   copy()
-
-  Clipboard.read_async(150 + command.extra_read_ms, function(content)
-    if content ~= "" then
-      if reg == "*" then
-        Clipboard.write_primary(content)
-      else
-        reg_write(reg, content)
-      end
-      if reg == DEFAULT_REG then
-        reg_write("0", content)
-      else
-        reg_write(DEFAULT_REG, content)
-      end
-      if reg == "+" then
-        -- Persist to pre-vim file so content survives vim exit via restore_pre_vim.
-        local f2 = io.open(Clipboard.pre_vim_path(), "w")
-        if f2 then
-          f2:write(content)
-          f2:close()
-        end
-      end
-    end
-    command.finish(return_mode)
-  end)
+  save_later(command, reg, YANK_SETTLE_MS, "0", function(content) reg_write("0", content) end)
 end
 
 ---Handle delete: send Ctrl+X, then async-save the clipboard to the pending register.
 ---Vim semantics: unnamed always fills; register-less deletes also cycle the numbered
 ---history (1-9). Unlike Vim, small deletes go to the ring too (`-` register would need
 ---motion info that the clipboard cannot provide).
----@param return_mode? string submap to switch to after saving (default `"NORMAL"`)
+---@param return_mode? string submap to switch to with the cut (default `"NORMAL"`)
 ---@param command? HyprVimPendingCommand from `send_burst`, when it made the selection
 function Registers.handle_delete(return_mode, command)
-  return_mode = return_mode or "NORMAL"
-  command = command or Hypr.begin_command()
+  if not command then
+    return Hypr.send_burst({}, function(started) Registers.handle_delete(return_mode, started) end)
+  end
   local reg = Registers.get_pending()
   Registers.clear_pending()
   require("hyprvim.whichkey").cancel_pending()
 
   local function cut()
+    if not Submap.may_edit() then return false end
     Hypr.send("CTRL", "x")
-    finish_before_read(command, return_mode)
+    command.finish(return_mode or "NORMAL")
+    return true
   end
 
-  -- Black hole: capture clipboard before delete, delete, restore clipboard.
-  if reg == "_" then
-    Clipboard.read_async(50, function(backup)
-      if not command.is_in_window() then return command.drop() end
-      if not Submap.may_edit() then return end
-      cut()
-      -- 200ms (matching the read delay below)
-      hl.timer(function()
-        Clipboard.write(backup)
-        command.finish(return_mode)
-      end, { timeout = 200 + command.extra_read_ms, type = "oneshot" })
-    end)
-    return
-  end
-
-  if not Submap.may_edit() then return end
-  cut()
-
-  Clipboard.read_async(200 + command.extra_read_ms, function(content)
-    if content ~= "" then
-      if reg == "*" then
-        Clipboard.write_primary(content)
-      else
-        reg_write(reg, content)
-      end
-      if reg == DEFAULT_REG then
-        push_numbered(content)
-      else
-        reg_write(DEFAULT_REG, content)
-      end
-      if reg == "+" then
-        local f2 = io.open(Clipboard.pre_vim_path(), "w")
-        if f2 then
-          f2:write(content)
-          f2:close()
-        end
-      end
-    end
-    command.finish(return_mode)
-  end)
+  if reg == "_" then return edit_without_register(command, cut) end
+  if cut() then save_later(command, reg, CUT_SETTLE_MS, "1", push_numbered) end
 end
 
 ---Handle paste: load the pending register to the clipboard, then send the paste shortcut.
@@ -274,16 +301,26 @@ function Registers.handle_paste(mods, key, return_mode, count)
     shortcuts[#shortcuts + 1] = { mods, key }
   end
 
-  Registers.load(reg, function(content)
-    if content == "" then
-      command.finish(return_mode)
-      return
-    end
-    -- 150ms lets wl-copy settle before the paste lands.
-    hl.timer(function()
-      if not Submap.may_edit() then return end
-      Hypr.send_batch(shortcuts, 20, function() command.finish(return_mode) end)
-    end, { timeout = 150, type = "oneshot" })
+  -- The app handles its keys in order, so its clipboard holds this text by the time it sees the paste. Loading the
+  -- register would paste older text and hide the new one from the read.
+  if unsettled and unsettled.registers[reg] and unsettled.command.is_in_window() then
+    if not Submap.may_edit() then return end
+    Hypr.send_burst(shortcuts)
+    return command.finish(return_mode)
+  end
+
+  Registers.settle(function()
+    Registers.load(reg, function(content)
+      if content == "" then
+        command.finish(return_mode)
+        return
+      end
+      -- 150ms lets wl-copy settle before the paste lands.
+      hl.timer(function()
+        if not Submap.may_edit() then return end
+        Hypr.send_batch(shortcuts, 20, function() command.finish(return_mode) end)
+      end, { timeout = 150, type = "oneshot" })
+    end)
   end)
 end
 
