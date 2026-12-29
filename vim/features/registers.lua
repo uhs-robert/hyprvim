@@ -125,6 +125,14 @@ local function push_numbered(content)
   reg_write("1", content)
 end
 
+---End a command's mode with its edit when the user can't be kept waiting for the register: the app takes its keys in
+---order, so whatever is typed now lands after the edit. In the operator's mode it would run as more motions.
+---@param command HyprVimPendingCommand
+---@param return_mode string
+local function finish_before_read(command, return_mode)
+  if return_mode == "INSERT" or command.extra_read_ms > 0 then command.finish(return_mode) end
+end
+
 ---Handle yank: send the copy shortcut, then async-save the clipboard to the pending
 ---register. Vim semantics: unnamed always fills, `0` only on a register-less yank.
 ---@param mods string modifiers for the copy shortcut (e.g. `"CTRL"`)
@@ -142,13 +150,18 @@ function Registers.handle_yank(mods, key, opts, command)
   Registers.clear_pending()
   require("hyprvim.whichkey").cancel_pending()
 
+  local function copy()
+    Hypr.send(mods, key)
+    if collapse then Hypr.send("", "LEFT") end
+    finish_before_read(command, return_mode)
+  end
+
   -- Black hole: capture clipboard before copy, copy, restore clipboard.
   if reg == "_" then
     -- 200ms (matching the read delay below)
     Clipboard.read_async(50, function(backup)
       if not command.is_in_window() then return command.drop() end
-      Hypr.send(mods, key)
-      if collapse then Hypr.send("", "LEFT") end
+      copy()
       hl.timer(function()
         Clipboard.write(backup)
         command.finish(return_mode)
@@ -157,8 +170,7 @@ function Registers.handle_yank(mods, key, opts, command)
     return
   end
 
-  Hypr.send(mods, key)
-  if collapse then Hypr.send("", "LEFT") end
+  copy()
 
   Clipboard.read_async(150 + command.extra_read_ms, function(content)
     if content ~= "" then
@@ -200,9 +212,7 @@ function Registers.handle_delete(return_mode, command)
 
   local function cut()
     Hypr.send("CTRL", "x")
-    -- INSERT need not wait for the register: the app takes its keys in order, so text typed now lands after the cut.
-    -- In CHANGE it would run as more motions.
-    if return_mode == "INSERT" then command.finish(return_mode) end
+    finish_before_read(command, return_mode)
   end
 
   -- Black hole: capture clipboard before delete, delete, restore clipboard.
