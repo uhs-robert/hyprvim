@@ -51,23 +51,23 @@ local function open_above_se() open_line({ { "", "HOME" }, { "SHIFT", "Return" }
 -- ── Change / delete / paste / indent ─────────────────────────────────────────
 local function change_eol()
   vim.count.clear()
-  Hypr.send_burst({ SEL.to_eol }, function() vim.registers.handle_delete("INSERT") end)
+  Hypr.send_burst({ SEL.to_eol }, function(command) vim.registers.handle_delete("INSERT", command) end)
 end
 local function delete_eol()
   vim.count.clear()
-  Hypr.send_burst({ SEL.to_eol }, function() vim.registers.handle_delete("NORMAL") end)
+  Hypr.send_burst({ SEL.to_eol }, function(command) vim.registers.handle_delete("NORMAL", command) end)
 end
 local function delete_before()
   local n = vim.count.get()
   local cmds = {}
   for _ = 1, n do cmds[#cmds + 1] = SEL.prev_char end
-  Hypr.send_burst(cmds, function() vim.registers.handle_delete("NORMAL") end)
+  Hypr.send_burst(cmds, function(command) vim.registers.handle_delete("NORMAL", command) end)
 end
 local function delete_under()
   local n = vim.count.get()
   local cmds = {}
   for _ = 1, n do cmds[#cmds + 1] = SEL.next_char end
-  Hypr.send_burst(cmds, function() vim.registers.handle_delete("NORMAL") end)
+  Hypr.send_burst(cmds, function(command) vim.registers.handle_delete("NORMAL", command) end)
 end
 local function paste()         vim.registers.handle_paste("CTRL", "v", "NORMAL", vim.count.get()) end
 local function indent_line()   vim.count.clear() Hypr.send_batch({ { "", "HOME" }, { "", "TAB" } }) end
@@ -91,8 +91,6 @@ local function last_line()      vim.count.clear() send("CTRL", "END") end
 local function backspace_move() wk.close() vim.motion.send("h") end
 local function escape_gui()     vim.count.clear() send("", "ESCAPE") end
 local function escape_normal()
-  -- NORMAL stays on, so a long `x` still waiting would not notice.
-  Hypr.cancel_bursts()
   vim.count.clear()
   wk.close()
   vim.find.deactivate()
@@ -108,6 +106,7 @@ Submap.define({
   escape = false,
   catchall = "stay",
   on_enter = function(ctx)
+    Hypr.note_normal()
     -- A command or a cancelled operator that left its count behind must not repeat the next motion.
     vim.count.clear()
     local Clipboard = require("hyprvim.lib.clipboard") ---@class Clipboard

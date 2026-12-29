@@ -179,12 +179,12 @@ end
 -- ---------------------------------------------------------------------------
 
 local function del(after)
-  return function() reg.handle_delete(after) end
+  return function(command) reg.handle_delete(after, command) end
 end
 
-local function delete_line()
+local function delete_line(command)
   if not Submap.may_edit() then return end
-  del("NORMAL")()
+  del("NORMAL")(command)
   send("", "BackSpace")
   send("", "DOWN")
 end
@@ -274,13 +274,13 @@ make_sub_submaps("CHANGE", del("INSERT"), del("INSERT"), del("INSERT"), del("INS
 -- collapse=false only for linewise yank, which positions the cursor itself.
 local function yank(after, collapse)
   if collapse == nil then collapse = true end
-  return function() reg.handle_yank("CTRL", "c", { return_mode = after, collapse = collapse }) end
+  return function(command) reg.handle_yank("CTRL", "c", { return_mode = after, collapse = collapse }, command) end
 end
 
-local function yank_line()
+local function yank_line(command)
   -- No Down is sent there, so nothing else would end the selection.
   local needs_collapse = Submap.is_in_explorer_field()
-  yank("NORMAL", needs_collapse)()
+  yank("NORMAL", needs_collapse)(command)
   if Submap.may_edit() then send("", "DOWN") end
 end
 

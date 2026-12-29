@@ -132,8 +132,10 @@ end
 ---@param opts? { return_mode?: string, collapse?: boolean } `return_mode`: submap to
 --- switch to after saving (default `"NORMAL"`); `collapse`: send LEFT after the copy
 --- to collapse the selection (vim moves the cursor to the start of the yanked text)
-function Registers.handle_yank(mods, key, opts)
+---@param command? HyprVimPendingCommand from `send_burst`, when it made the selection
+function Registers.handle_yank(mods, key, opts, command)
   opts = opts or {}
+  command = command or Hypr.begin_command()
   local return_mode = opts.return_mode or "NORMAL"
   local collapse = opts.collapse
   local reg = Registers.get_pending()
@@ -144,12 +146,13 @@ function Registers.handle_yank(mods, key, opts)
   if reg == "_" then
     -- 200ms (matching the read delay below)
     Clipboard.read_async(50, function(backup)
+      if not command.is_in_window() then return command.drop() end
       Hypr.send(mods, key)
       if collapse then Hypr.send("", "LEFT") end
       hl.timer(function()
         Clipboard.write(backup)
-        Hypr.switch_mode(return_mode)
-      end, { timeout = 200, type = "oneshot" })
+        command.finish(return_mode)
+      end, { timeout = 200 + command.extra_read_ms, type = "oneshot" })
     end)
     return
   end
@@ -157,7 +160,7 @@ function Registers.handle_yank(mods, key, opts)
   Hypr.send(mods, key)
   if collapse then Hypr.send("", "LEFT") end
 
-  Clipboard.read_async(150, function(content)
+  Clipboard.read_async(150 + command.extra_read_ms, function(content)
     if content ~= "" then
       if reg == "*" then
         Clipboard.write_primary(content)
@@ -178,7 +181,7 @@ function Registers.handle_yank(mods, key, opts)
         end
       end
     end
-    Hypr.switch_mode(return_mode)
+    command.finish(return_mode)
   end)
 end
 
@@ -187,30 +190,40 @@ end
 ---history (1-9). Unlike Vim, small deletes go to the ring too (`-` register would need
 ---motion info that the clipboard cannot provide).
 ---@param return_mode? string submap to switch to after saving (default `"NORMAL"`)
-function Registers.handle_delete(return_mode)
+---@param command? HyprVimPendingCommand from `send_burst`, when it made the selection
+function Registers.handle_delete(return_mode, command)
   return_mode = return_mode or "NORMAL"
+  command = command or Hypr.begin_command()
   local reg = Registers.get_pending()
   Registers.clear_pending()
   require("hyprvim.whichkey").cancel_pending()
 
+  local function cut()
+    Hypr.send("CTRL", "x")
+    -- INSERT need not wait for the register: the app takes its keys in order, so text typed now lands after the cut.
+    -- In CHANGE it would run as more motions.
+    if return_mode == "INSERT" then command.finish(return_mode) end
+  end
+
   -- Black hole: capture clipboard before delete, delete, restore clipboard.
   if reg == "_" then
     Clipboard.read_async(50, function(backup)
+      if not command.is_in_window() then return command.drop() end
       if not Submap.may_edit() then return end
-      Hypr.send("CTRL", "x")
+      cut()
       -- 200ms (matching the read delay below)
       hl.timer(function()
         Clipboard.write(backup)
-        Hypr.switch_mode(return_mode)
-      end, { timeout = 200, type = "oneshot" })
+        command.finish(return_mode)
+      end, { timeout = 200 + command.extra_read_ms, type = "oneshot" })
     end)
     return
   end
 
   if not Submap.may_edit() then return end
-  Hypr.send("CTRL", "x")
+  cut()
 
-  Clipboard.read_async(200, function(content)
+  Clipboard.read_async(200 + command.extra_read_ms, function(content)
     if content ~= "" then
       if reg == "*" then
         Clipboard.write_primary(content)
@@ -230,7 +243,7 @@ function Registers.handle_delete(return_mode)
         end
       end
     end
-    Hypr.switch_mode(return_mode)
+    command.finish(return_mode)
   end)
 end
 
@@ -241,6 +254,7 @@ end
 ---@param count? integer how many times to send the paste shortcut (default 1)
 function Registers.handle_paste(mods, key, return_mode, count)
   return_mode = return_mode or "NORMAL"
+  local command = Hypr.begin_command()
   count = (count and count > 0) and count or 1
   local reg = Registers.get_pending()
   Registers.clear_pending()
@@ -252,13 +266,13 @@ function Registers.handle_paste(mods, key, return_mode, count)
 
   Registers.load(reg, function(content)
     if content == "" then
-      Hypr.switch_mode(return_mode)
+      command.finish(return_mode)
       return
     end
     -- 150ms lets wl-copy settle before the paste lands.
     hl.timer(function()
       if not Submap.may_edit() then return end
-      Hypr.send_batch(shortcuts, 20, function() Hypr.switch_mode(return_mode) end)
+      Hypr.send_batch(shortcuts, 20, function() command.finish(return_mode) end)
     end, { timeout = 150, type = "oneshot" })
   end)
 end
