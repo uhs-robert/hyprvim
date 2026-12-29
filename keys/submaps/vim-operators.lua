@@ -18,15 +18,6 @@ local footer = common.footer()
 -- iw/ip; true around-objects would need trailing-whitespace handling.
 local SEL = motion.shortcuts.SELECT
 
--- An app takes a few ms for each selection key (Qt, hundreds of lines). A cut or copy sent right behind a long selection
--- is then still waiting when the register reads the clipboard, which keeps the old text.
-local LONG_SELECTION_KEYS, MS_PER_KEY = 50, 4
-
-local function send_then(keys, action)
-  if #keys <= LONG_SELECTION_KEYS then return Hypr.send_burst(keys, action) end
-  Hypr.send_burst(keys, function() hl.timer(action, { timeout = #keys * MS_PER_KEY, type = "oneshot" }) end)
-end
-
 -- Select [count]× sel via send_burst, then run the operator action.
 local function sel_then(sel, action)
   return function()
@@ -34,7 +25,7 @@ local function sel_then(sel, action)
     for _ = 1, count.get() do
       keys[#keys + 1] = sel
     end
-    send_then(keys, action)
+    Hypr.send_burst(keys, action)
   end
 end
 
@@ -62,7 +53,7 @@ local function lines_then(action)
       keys[#keys + 1] = motion.shortcuts.VISUAL.j
     end
     keys[#keys + 1] = SEL.line[2]
-    send_then(keys, action)
+    Hypr.send_burst(keys, action)
   end
 end
 
@@ -94,7 +85,7 @@ local function word_end_then(action)
     for _, s in ipairs(SEL.word_end) do
       keys[#keys + 1] = s
     end
-    send_then(keys, action)
+    Hypr.send_burst(keys, action)
   end
 end
 
@@ -117,7 +108,7 @@ local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
         for _ = 2, n do
           keys[#keys + 1] = ext
         end
-        send_then(keys, action)
+        Hypr.send_burst(keys, action)
       end
     end
     local word = obj(SEL.inner_word, SEL.next_word, on_word)

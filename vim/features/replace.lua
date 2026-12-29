@@ -28,12 +28,17 @@ local function run_replace(text, n)
       sel[#sel + 1] = { "SHIFT", "RIGHT" }
     end
     hl.timer(function()
+      local function restore()
+        Clipboard.write(backup)
+        Hypr.normal()
+      end
       Hypr.send_burst(sel, function()
         if Submap.may_edit() then Hypr.send("CTRL", "V") end
-        hl.timer(function()
-          Clipboard.write(backup)
-          Hypr.normal()
-        end, { timeout = restore_delay(n), type = "oneshot" })
+        hl.timer(restore, { timeout = restore_delay(n), type = "oneshot" })
+      end, function()
+        Clipboard.write(backup)
+        -- A mode the user entered meanwhile stays.
+        if Submap.is_suspended() or Submap.is_idle() then Hypr.normal() end
       end)
     end, { timeout = CLIP_SETTLE_MS, type = "oneshot" })
   end)

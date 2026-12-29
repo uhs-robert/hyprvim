@@ -80,6 +80,8 @@ local function last_line()      vim.count.clear() send("CTRL", "END") end
 local function backspace_move() wk.close() vim.motion.send("h") end
 local function escape_gui()     vim.count.clear() send("", "ESCAPE") end
 local function escape_normal()
+  -- NORMAL stays on, so a long `x` still waiting would not notice.
+  Hypr.cancel_bursts()
   vim.count.clear()
   wk.close()
   vim.find.deactivate()
