@@ -2,7 +2,7 @@
 -- f/F/t/T and ;/, within the current line.
 -- No app tells where its caret is, so the text from the caret to the line edge is selected, read through the primary
 -- selection and let go again. Arrow presses then take the caret to the character. After an operator, Shift and the arrows
--- select up to it instead, and the operator cuts or copies that.
+-- select up to it instead, that is read as well, and the operator cuts or copies it if it is the text that was meant.
 
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
@@ -200,7 +200,7 @@ end
 
 ---Select from the caret to the line edge and read it.
 ---@param select fun(): boolean     sends the key that selects, unless the find has ended; whether it did
----@param cb     fun(text: string, path: string)  text: "" at the line edge and in an app that does not share its selection; path: see `empty_primary_later`
+---@param cb     fun(text: string, path: string, is_all: boolean)  text: "" at the line edge and in an app that does not share its selection; path: see `empty_primary_later`; is_all: no text beyond the line is selected
 local function read_to_line_edge(select, cb)
   local path = Utils.tmp_path("find-char")
   newest_text = path
@@ -217,7 +217,8 @@ local function read_to_line_edge(select, cb)
     else
       os.remove(path)
     end
-    cb(text:match("^[^\r\n]*"), path)
+    local line_text = text:match("^[^\r\n]*")
+    cb(line_text, path, line_text == text)
   end)
   Hypr.exec(table.concat({
     -- or an older selection would be read
@@ -263,20 +264,49 @@ local function keys_to_target(text, motion, presses, to_edge, class)
   return keys
 end
 
----Have the primary selection emptied of the text of an operator, not of the text to the line edge.
----@param path   string  see `empty_primary_later`
----@param text   string  to the line edge
+---The part of the text to the line edge that an operator acts on.
+---@param text   string
 ---@param motion CharMotion
----@param length integer  arrow presses that the operator's part takes
-local function expect_primary(path, text, motion, length)
+---@param length integer  arrow presses that the part takes
+---@return string
+local function part_next_to_caret(text, motion, length)
   local steps = caret_steps(text)
   local first = motion.is_backward and #steps - length + 1 or 1
-  -- `"*` puts its text there on purpose.
-  local is_wanted = Registers.get_pending() == "*"
+  return table.concat(steps, "", first, first + length - 1)
+end
+
+---@param path string
+---@param text string
+local function write_file(path, text)
   local file = io.open(path, "w")
   if not file then return end
-  file:write(is_wanted and "" or table.concat(steps, "", first, first + length - 1))
+  file:write(text)
   file:close()
+end
+
+---Wait until the selected text is the one in the file. In a line that starts with Hebrew or Arabic, GTK and Qt can take
+---the arrows the other way round, and the text read before does not show it.
+---@param path string
+---@param cb   fun(is_expected: boolean)  called once, false at the time limit
+local function check_selection(path, cb)
+  local is_over = false
+  local function finish(is_expected)
+    if is_over then return end
+    is_over = true
+    cb(is_expected)
+  end
+  local _, answer = Callback.register(finish)
+  local wait_for_match = [[while ! wl-paste --primary --no-newline 2>/dev/null | cmp -s - "$0"; do sleep 0.005; done]]
+  Hypr.exec(
+    string.format(
+      'timeout %s sh -c %s %s && is_expected=true || is_expected=false; hyprctl eval "%s($is_expected)"',
+      SELECTION_TIMEOUT_S,
+      Utils.sh_escape(wait_for_match),
+      Utils.sh_escape(path),
+      answer
+    )
+  )
+  hl.timer(function() finish(false) end, { timeout = HOLD_TIMEOUT_MS, type = "oneshot" })
 end
 
 ---How to select the text of an operator.
@@ -378,26 +408,28 @@ local function run(motion, count, is_repeat, operator)
     if find.holds_mode and not is_replaced then Hypr.normal() end
   end
 
-  ---Select `length` characters and let the operator act on them.
+  ---Let the operator act on the `length` characters up to the target. The text to the line edge is still selected.
   ---@param text    string
   ---@param length  integer
   ---@param to_edge integer
   ---@param path    string
-  local function edit(text, length, to_edge, path)
-    expect_primary(path, text, motion, length)
+  ---@param is_all  boolean  see `read_to_line_edge`
+  local function edit(text, length, to_edge, path, is_all)
     local selection = selection_of(motion, length, class)
-    send(keys_to_target(text, motion, selection.approach, to_edge, class))
+    local back_to_start = keys_to_target(text, motion, 0, to_edge, class)
+    -- The right text is selected already then, and read. The caret is not at its start as `let_go` expects, though.
+    local is_whole_text = is_all and length == to_edge and not is_libreoffice(class)
+    local undo = is_whole_text and back_to_start or selection.undo
 
-    local keys = {}
-    for _, key in ipairs(selection.keys) do
-      keys[#keys + 1] = { key[1], key[2], window }
-    end
-    Hypr.send_burst(keys, function(command)
+    ---@param command HyprVimPendingCommand
+    local function apply(command)
       local function abandon()
-        send(selection.undo)
+        send(undo)
         finish()
       end
       if not may_apply() then return abandon() end
+      -- `"*` puts its text in the primary selection on purpose.
+      if Registers.get_pending() == "*" then write_file(path, "") end
       local is_applied = false
       -- With `"_` the operator first reads the clipboard, and asks this command again before it edits.
       local guarded = setmetatable({
@@ -410,7 +442,26 @@ local function run(motion, count, is_repeat, operator)
         end,
       }, { __index = command })
       operator.apply(guarded, selection.let_go)
-    end, finish)
+    end
+
+    -- The cut would hide the last one from its register.
+    Registers.settle(function()
+      if not may_apply() then
+        send(back_to_start)
+        return finish()
+      end
+      local command = Hypr.begin_command()
+      if is_whole_text then return apply(command) end
+
+      write_file(path, part_next_to_caret(text, motion, length))
+      send(keys_to_target(text, motion, selection.approach, to_edge, class))
+      send(selection.keys)
+      check_selection(path, function(is_expected)
+        if is_expected then return apply(command) end
+        send(undo)
+        finish()
+      end)
+    end)
   end
 
   ---Act on no text, as `cTx` does right behind an x.
@@ -423,15 +474,16 @@ local function run(motion, count, is_repeat, operator)
 
   local is_selected, is_over = false, false
   ---@param text  string
-  ---@param path? string
-  local function land(text, path)
+  ---@param path?   string
+  ---@param is_all? boolean
+  local function land(text, path, is_all)
     if is_over then return end
     is_over = true
     local presses, to_edge = FindChar.locate(text, motion, count, is_repeat)
     local is_edit = operator and is_selected and presses and may_apply() and not has_unsure_steps(text)
     -- F and T leave the character under the cursor alone, f and t include the one they land on.
     local length = is_edit and (motion.is_backward and presses or presses + 1) or 0
-    if length > 0 then return edit(text, length, to_edge, path) end
+    if length > 0 then return edit(text, length, to_edge, path, is_all) end
 
     if is_selected then send(keys_to_target(text, motion, not operator and presses or 0, to_edge, class)) end
     if is_edit then return edit_nothing() end
