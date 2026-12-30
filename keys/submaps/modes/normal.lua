@@ -113,9 +113,9 @@ Submap.define({
     if ctx.from == "reset" or not Clipboard.has_pre_vim() then vim.registers.settle(Clipboard.save_pre_vim) end
   end,
   on_exit = function(ctx)
-    -- An operator may cut soon, and would have to wait for this then. Other modes leave a slow app its time.
-    local target = Submap.registry[ctx.to]
-    if target and target.operator then vim.registers.settle(function() end) end
+    -- These need the clipboard soon, and would have to wait for the last cut then. Other modes leave a slow app its time.
+    local uses_clipboard = { CHANGE = true, YANK = true, DELETE = true, ["R-CHAR"] = true }
+    if uses_clipboard[ctx.to] then vim.registers.settle(function() end) end
     local keep = { GOTO = true, CHANGE = true, YANK = true, DELETE = true, ["R-CHAR"] = true }
     if not keep[ctx.to] then vim.count.clear() end
   end,
