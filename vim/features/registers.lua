@@ -180,7 +180,35 @@ function Registers.skip_chars()
   if unsettled and unsettled.is_chars and Registers.get_pending() == DEFAULT_REG then unsettled.abandon() end
 end
 
----Save what the app just cut or copied: to the unnamed register, and to `reg` or else the history.
+---Save text to the unnamed register, and to `reg` or else the history.
+---@param reg string
+---@param content string
+---@param save_history fun(content: string)
+local function save_to_registers(reg, content, save_history)
+  if reg == "*" then
+    Clipboard.write_primary(content)
+  else
+    reg_write(reg, content)
+  end
+  if reg == DEFAULT_REG then
+    save_history(content)
+  else
+    reg_write(DEFAULT_REG, content)
+  end
+  if reg == "+" then
+    -- Persist to pre-vim file so content survives vim exit via restore_pre_vim.
+    local f = io.open(Clipboard.pre_vim_path(), "w")
+    if f then
+      f:write(content)
+      f:close()
+    end
+  end
+end
+
+---@param content string
+local function save_yank_history(content) reg_write("0", content) end
+
+---Save what the app just cut or copied, see `save_to_registers`.
 ---@param command HyprVimPendingCommand
 ---@param reg string
 ---@param settle_ms integer
@@ -193,24 +221,7 @@ local function save_later(command, reg, settle_ms, history, save_history)
   settle_later(command, registers, settle_ms, function(done, edit)
     Clipboard.read_async(1, function(content)
       if content == "" or edit.is_abandoned then return done() end
-      if reg == "*" then
-        Clipboard.write_primary(content)
-      else
-        reg_write(reg, content)
-      end
-      if reg == DEFAULT_REG then
-        save_history(content)
-      else
-        reg_write(DEFAULT_REG, content)
-      end
-      if reg == "+" then
-        -- Persist to pre-vim file so content survives vim exit via restore_pre_vim.
-        local f = io.open(Clipboard.pre_vim_path(), "w")
-        if f then
-          f:write(content)
-          f:close()
-        end
-      end
+      save_to_registers(reg, content, save_history)
       done()
     end)
   end)
@@ -257,7 +268,7 @@ function Registers.handle_yank(mods, key, opts, command)
 
   if reg == "_" then return edit_without_register(command, copy) end
   copy()
-  save_later(command, reg, YANK_SETTLE_MS, "0", function(content) reg_write("0", content) end)
+  save_later(command, reg, YANK_SETTLE_MS, "0", save_yank_history)
 end
 
 ---Yank a motion that covers no text: as in vim, that empties the registers a yank would fill.
@@ -265,10 +276,7 @@ function Registers.yank_nothing()
   local reg = Registers.get_pending()
   Registers.clear_pending()
   if reg == "_" then return end
-  Registers.settle(function()
-    Registers.save(reg == DEFAULT_REG and "0" or reg, "")
-    Registers.save(DEFAULT_REG, "")
-  end)
+  Registers.settle(function() save_to_registers(reg, "", save_yank_history) end)
 end
 
 ---Handle delete: send Ctrl+X, then async-save the clipboard to the pending register.
