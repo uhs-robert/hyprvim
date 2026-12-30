@@ -601,12 +601,14 @@ function FindChar.exit_vim()
   running.leaves_vim = true
 end
 
----Another mode has taken over, or vim mode is off. A find on its way still puts the caret back.
+---Another mode has taken over, or vim mode is off. A find on its way still puts the caret back, but is no longer
+---`running`, so it holds up no newer one.
 function FindChar.on_mode_exit()
   local operator = asked and asked.operator or running and running.operator
   if operator then Registers.clear_pending() end
   asked = nil
   if running then running.holds_mode = false end
+  running = nil
 end
 
 return FindChar
