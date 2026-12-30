@@ -50,14 +50,17 @@ end
 ---@param flag string  wl-copy flags ("", "--primary " or "--type text/plain ")
 ---@param text string
 ---@param unless? string  shell condition that skips the write when it holds
-local function write_selection(flag, text, unless)
+---@param on_set? fun()  called once apps get the text; wl-copy goes to the background only then
+local function write_selection(flag, text, unless, on_set)
   local path = Utils.tmp_path("clip")
   local f = io.open(path, "w")
-  if not f then return end
+  if not f then return on_set and on_set() end
   f:write(text)
   f:close()
   local guard = unless and (unless .. " || ") or ""
-  Hypr.exec(guard .. "wl-copy " .. flag .. "<'" .. path .. "'; rm -f '" .. path .. "'")
+  local command = guard .. "wl-copy " .. flag .. "<'" .. path .. "'; rm -f '" .. path .. "'"
+  if on_set then return run_then(command, on_set) end
+  Hypr.exec(command)
 end
 
 ---Read the clipboard after delay_ms.
@@ -73,7 +76,10 @@ function Clipboard.read_primary_async(delay_ms, cb) read_selection("--primary ",
 ---Write text to the clipboard.
 ---@param text string
 ---@param unless? string  shell condition that skips the write when it holds
-function Clipboard.write(text, unless) write_selection((#text == 1) and "--type text/plain " or "", text, unless) end
+---@param on_set? fun()  called once apps get the text
+function Clipboard.write(text, unless, on_set)
+  write_selection((#text == 1) and "--type text/plain " or "", text, unless, on_set)
+end
 
 ---Write text to the Wayland primary selection.
 ---@param text string
