@@ -172,9 +172,10 @@ function Registers.settle(cb)
 end
 
 ---Let an `x` that follows another one at once go ahead, or a motion typed next would act before it. The text of the first
----is then missing from the history, where vim puts no `x` at all.
+---is then missing from the history, where vim puts no `x` at all. An `x` with a register of its own waits: the unnamed
+---register can still need that text, as after `"_x`.
 function Registers.skip_chars()
-  if unsettled and unsettled.is_chars then unsettled.abandon() end
+  if unsettled and unsettled.is_chars and Registers.get_pending() == DEFAULT_REG then unsettled.abandon() end
 end
 
 ---Save what the app just cut or copied: to the unnamed register, and to `reg` or else the history.
