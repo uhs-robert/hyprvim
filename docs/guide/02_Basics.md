@@ -119,6 +119,8 @@ Differences from vim:
 - `c` - Change with motion (`cw`, `cc`, `ciw`)
 - `y` - Yank with motion (`yw`, `yy`, `yiw`)
 
+All three also take a character on the line: `dfx`, `ct(`, `yFx`, `d;`. See [Delete, change and yank up to a character](#delete-change-and-yank-up-to-a-character).
+
 ### Text Objects
 
 Text objects allow you to operate on semantic units:
@@ -219,6 +221,31 @@ Differences from vim:
 - The characters are those of a US keyboard, as for `r`. On another layout some keys search for the character that a US keyboard has there
 
 In a terminal the keys go to the program in it, as other motions do.
+
+#### Delete, change and yank up to a character
+
+`d`, `c` and `y` work with all six keys. The count can stand before the operator, after it or in both places, and a register can come first.
+
+```text
+dfx         - Delete up to and including the next 'x'
+ct(         - Change up to the next '('
+yFx         - Yank back to the previous 'x'
+2dfx, d2fx  - Delete up to and including the second 'x'
+d;          - Delete up to the next match of the last f, F, t or T
+"adfx       - Delete into register a
+```
+
+If the character is not there, nothing changes and `c` stays in NORMAL. The differences above apply here too, and there are more:
+
+- Keys typed before the edit is done are ignored. After `cfx` or `ctx` that costs the first letter if you type it within about 0.07 seconds of the `x`, a very fast roll. At 0.08 seconds and slower none was lost in tests, but a busy machine takes longer. `SUPER+ESC` in that time cancels the edit and leaves HyprVim
+- Deleted text goes to the registers `1` to `9`, as with `dw`. Vim uses the small-delete register `-`, which HyprVim does not have
+- If Hebrew, Arabic or Hindi and related letters are between the cursor and the end of the line (for `F` and `T` the start), nothing changes, because apps disagree on how the arrow keys pass them. On a line that starts with Hebrew or Arabic, nothing may change either, and in GTK and Qt apps the cursor then goes to the end of the line
+- The primary selection, and so the `*` register, is emptied, unless you yank or delete into `*`
+- In Chromium's password fields nothing is cut or copied, and after `d` and `c` the text stays selected, as with `dw`
+- LibreOffice Writer also removes a space next to a word that you cut, as with `dw`
+- If another window gets the focus before the edit, it is cancelled
+
+In a terminal the keys go to the program in it. After `c` HyprVim is then in INSERT, so what you type gets there too. A register typed first has no effect there.
 
 ### In the document
 
