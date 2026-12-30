@@ -32,6 +32,8 @@ local FindChar = {}
 local SELECTION_TIMEOUT_S = 0.3
 -- For a hyprctl that never calls back.
 local HOLD_TIMEOUT_MS = 1500
+-- GTK 4 needs 0.3 s for 220 Shift+arrows on one row, and more per key the longer the selection gets.
+local MS_PER_SELECTING_KEY = 4
 -- A GTK app whose primary selection is taken away drops the selected text and leaves the caret at its end. So the app
 -- must handle the arrows first, and a repeated `;` must not start at this very moment.
 local EMPTY_PRIMARY_MS = 500
@@ -286,9 +288,11 @@ end
 
 ---Wait until the selected text is the one in the file. In a line that starts with Hebrew or Arabic, GTK and Qt can take
 ---the arrows the other way round, and the text read before does not show it.
----@param path string
----@param cb   fun(is_expected: boolean)  called once, false at the time limit
-local function check_selection(path, cb)
+---@param path   string
+---@param length integer  Shift+arrows that the app has to handle first
+---@param cb     fun(is_expected: boolean)  called once, false at the time limit
+local function check_selection(path, length, cb)
+  local extra_ms = length * MS_PER_SELECTING_KEY
   local is_over = false
   local function finish(is_expected)
     if is_over then return end
@@ -300,13 +304,13 @@ local function check_selection(path, cb)
   Hypr.exec(
     string.format(
       'timeout %s sh -c %s %s && is_expected=true || is_expected=false; hyprctl eval "%s($is_expected)"',
-      SELECTION_TIMEOUT_S,
+      SELECTION_TIMEOUT_S + extra_ms / 1000,
       Utils.sh_escape(wait_for_match),
       Utils.sh_escape(path),
       answer
     )
   )
-  hl.timer(function() finish(false) end, { timeout = HOLD_TIMEOUT_MS, type = "oneshot" })
+  hl.timer(function() finish(false) end, { timeout = HOLD_TIMEOUT_MS + extra_ms, type = "oneshot" })
 end
 
 ---How to select the text of an operator.
@@ -456,7 +460,7 @@ local function run(motion, count, is_repeat, operator)
       write_file(path, part_next_to_caret(text, motion, length))
       send(keys_to_target(text, motion, selection.approach, to_edge, class))
       send(selection.keys)
-      check_selection(path, function(is_expected)
+      check_selection(path, length, function(is_expected)
         if is_expected then return apply(command) end
         send(undo)
         finish()
