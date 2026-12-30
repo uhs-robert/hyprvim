@@ -65,6 +65,26 @@ local function add_count_rows(rows)
   end
 end
 
+-- f, F, t, T, ; and , after an operator.
+---@param rows     table[]
+---@param operator FindOperator
+local function add_find_rows(rows, operator)
+  local find = vim.find_char.actions(operator)
+  -- stylua: ignore start
+  local find_rows = {
+    { "f",         find.forward,       "To char on line"         },
+    { "SHIFT + f", find.backward,      "To char on line, back"   },
+    { "t",         find.till_forward,  "Till char on line"       },
+    { "SHIFT + t", find.till_backward, "Till char on line, back" },
+    { "SEMICOLON", find.next,          "Repeat f/t (;)"           },
+    { "COMMA",     find.previous,      "Repeat f/t, reversed (,)" },
+  }
+  -- stylua: ignore end
+  for _, row in ipairs(find_rows) do
+    table.insert(rows, row)
+  end
+end
+
 -- `0` continues a count typed after the operator, and is otherwise the start-of-line motion (`2d0` is `d0`).
 local function zero_or(to_bol)
   return function()
@@ -217,6 +237,7 @@ Submap.define({
       { "g",         function() count.clear() Submap.enter("DELETE-GOTO") end, "+Go" },
       -- stylua: ignore end
     }
+    add_find_rows(rows, { key = "d", return_mode = "NORMAL", apply = del("NORMAL") })
     add_count_rows(rows)
     for _, row in ipairs(footer) do
       table.insert(rows, row)
@@ -257,6 +278,7 @@ Submap.define({
       { "g",         function() count.clear() Submap.enter("CHANGE-GOTO") end, "+Go" },
       -- stylua: ignore end
     }
+    add_find_rows(rows, { key = "c", return_mode = "INSERT", apply = del("INSERT") })
     add_count_rows(rows)
     for _, row in ipairs(footer) do
       table.insert(rows, row)
@@ -271,10 +293,13 @@ make_sub_submaps("CHANGE", del("INSERT"), del("INSERT"), del("INSERT"), del("INS
 -- YANK
 -- ---------------------------------------------------------------------------
 
--- collapse=false only for linewise yank, which positions the cursor itself.
+-- collapse=false only for linewise yank, which positions the cursor itself. A find passes its own keys for that where
+-- Left would not do.
 local function yank(after, collapse)
   if collapse == nil then collapse = true end
-  return function(command) reg.handle_yank("CTRL", "c", { return_mode = after, collapse = collapse }, command) end
+  return function(command, let_go)
+    reg.handle_yank("CTRL", "c", { return_mode = after, collapse = let_go or collapse }, command)
+  end
 end
 
 local function yank_line(command)
@@ -311,6 +336,7 @@ Submap.define({
       { "g",         function() count.clear() Submap.enter("YANK-GOTO") end, "+Go" },
       -- stylua: ignore end
     }
+    add_find_rows(rows, { key = "y", return_mode = "NORMAL", apply = yank("NORMAL") })
     add_count_rows(rows)
     for _, row in ipairs(footer) do
       table.insert(rows, row)

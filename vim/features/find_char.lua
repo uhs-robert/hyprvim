@@ -1,7 +1,8 @@
 -- vim/features/find_char.lua
 -- f/F/t/T and ;/, within the current line.
 -- No app tells where its caret is, so the text from the caret to the line edge is selected, read through the primary
--- selection and let go again. Arrow presses then take the caret to the character.
+-- selection and let go again. Arrow presses then take the caret to the character. After an operator, Shift and the arrows
+-- select up to it instead, and the operator cuts or copies that.
 
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
@@ -9,6 +10,7 @@ local Window = require("hyprvim.hypr.window") ---@class HyprVimWindow
 local Callback = require("hyprvim.lib.callback") ---@class Callback
 local Utils = require("hyprvim.lib.utils") ---@class HyprVimUtils
 local VimCount = require("hyprvim.vim.lib.count") ---@class VimCount
+local Registers = require("hyprvim.vim.features.registers") ---@class Registers
 local exit_vim = require("hyprvim.vim.exit")
 local SEL = require("hyprvim.vim.lib.motion.shortcuts").SELECT
 
@@ -19,6 +21,12 @@ local FindChar = {}
 ---@field is_backward boolean  F and T
 ---@field is_till     boolean  t and T, which stop next to the character
 ---@field char?       string   set once it is typed
+
+---An operator that acts on the text up to the character.
+---@class FindOperator
+---@field key         "d"|"c"|"y"
+---@field return_mode string
+---@field apply       fun(command: HyprVimPendingCommand, let_go?: Shortcut[])  cuts or copies the selected text; let_go: the keys that end the selection after a copy, if Left does not
 
 -- At the line edge nothing gets selected and no app reports that, so this is also how long the keys are held there.
 local SELECTION_TIMEOUT_S = 0.3
@@ -57,11 +65,36 @@ local COMBINING = {
 }
 local ZERO_WIDTH_JOINER = 0x200D
 
+-- Scripts written from right to left, and Indic ones, whose letters can join. Apps disagree on how far an arrow goes
+-- there, so an edit could take the wrong text.
+local UNSURE_STEPS = {
+  { 0x0590, 0x08FF },
+  { 0x0900, 0x0DFF },
+  { 0x200E, 0x200F },
+  { 0x202A, 0x202E },
+  { 0x2066, 0x2069 },
+  { 0xFB1D, 0xFDFF },
+  { 0xFE70, 0xFEFC },
+  { 0x10800, 0x10FFF },
+  { 0x1E800, 0x1EFFF },
+}
+
 ---@param code_point integer
+---@param ranges     {[1]: integer, [2]: integer}[]
 ---@return boolean
-local function is_combining(code_point)
-  for _, range in ipairs(COMBINING) do
+local function is_in_ranges(code_point, ranges)
+  for _, range in ipairs(ranges) do
     if code_point >= range[1] and code_point <= range[2] then return true end
+  end
+  return false
+end
+
+---@param text string
+---@return boolean
+local function has_unsure_steps(text)
+  if not utf8.len(text) then return true end
+  for _, code_point in utf8.codes(text) do
+    if is_in_ranges(code_point, UNSURE_STEPS) then return true end
   end
   return false
 end
@@ -78,7 +111,7 @@ local function caret_steps(text)
   local steps, previous, flag_halves = {}, nil, 0
   for _, code_point in utf8.codes(text) do
     local completes_flag = is_flag_half(code_point) and flag_halves % 2 == 1
-    local joins = previous and (is_combining(code_point) or previous == ZERO_WIDTH_JOINER or completes_flag)
+    local joins = previous and (is_in_ranges(code_point, COMBINING) or previous == ZERO_WIDTH_JOINER or completes_flag)
     if joins then
       steps[#steps] = steps[#steps] .. utf8.char(code_point)
     else
@@ -147,7 +180,7 @@ end
 local newest_text
 
 ---Empty the primary selection if the text is still there. A password field in Chromium shares its real text.
----@param path string  file with the text; it is removed
+---@param path string  file with the text, which can still change until then; it is removed
 local function empty_primary_later(path)
   hl.timer(function()
     -- A later find may have selected the same text by now, and empties it as well.
@@ -167,7 +200,7 @@ end
 
 ---Select from the caret to the line edge and read it.
 ---@param select fun(): boolean     sends the key that selects, unless the find has ended; whether it did
----@param cb     fun(text: string)  "" at the line edge and in an app that does not share its selection
+---@param cb     fun(text: string, path: string)  text: "" at the line edge and in an app that does not share its selection; path: see `empty_primary_later`
 local function read_to_line_edge(select, cb)
   local path = Utils.tmp_path("find-char")
   newest_text = path
@@ -184,7 +217,7 @@ local function read_to_line_edge(select, cb)
     else
       os.remove(path)
     end
-    cb(text:match("^[^\r\n]*"))
+    cb(text:match("^[^\r\n]*"), path)
   end)
   Hypr.exec(table.concat({
     -- or an older selection would be read
@@ -202,14 +235,14 @@ local function is_libreoffice(class)
   return class:find("libreoffice", 1, true) ~= nil or class:find("^soffice") ~= nil
 end
 
----Keys that let go of the selection and take the caret to the target, or back to where it was without one.
----@param text      string
----@param motion    CharMotion
----@param count     integer
----@param is_repeat boolean
----@param class     string  of the window
----@return {[1]: string, [2]: string}[]
-local function keys_to_target(text, motion, count, is_repeat, class)
+---Keys that let go of the text to the line edge and take the caret to the target.
+---@param text    string
+---@param motion  CharMotion
+---@param presses integer  from where the caret was to the target; 0 puts it back
+---@param to_edge integer  from where the caret was to the line edge
+---@param class   string   of the window
+---@return Shortcut[]
+local function keys_to_target(text, motion, presses, to_edge, class)
   local ahead, back, edge = "RIGHT", "LEFT", "END"
   if motion.is_backward then
     ahead, back, edge = "LEFT", "RIGHT", "HOME"
@@ -217,8 +250,6 @@ local function keys_to_target(text, motion, count, is_repeat, class)
   -- At the line edge this stays put. An app that does not share its selection drops it, and an arrow could leave the line.
   if text == "" then return { { "", edge } } end
 
-  local presses, to_edge = FindChar.locate(text, motion, count, is_repeat)
-  presses = presses or 0
   local keys
   if is_libreoffice(class) then
     -- An arrow would go on from the line edge there, not back to where the selection began.
@@ -232,49 +263,183 @@ local function keys_to_target(text, motion, count, is_repeat, class)
   return keys
 end
 
----@type CharMotion|nil the motion that still waits for its character, and its count
+---Have the primary selection emptied of the text of an operator, not of the text to the line edge.
+---@param path   string  see `empty_primary_later`
+---@param text   string  to the line edge
+---@param motion CharMotion
+---@param length integer  arrow presses that the operator's part takes
+local function expect_primary(path, text, motion, length)
+  local steps = caret_steps(text)
+  local first = motion.is_backward and #steps - length + 1 or 1
+  -- `"*` puts its text there on purpose.
+  local is_wanted = Registers.get_pending() == "*"
+  local file = io.open(path, "w")
+  if not file then return end
+  file:write(is_wanted and "" or table.concat(steps, "", first, first + length - 1))
+  file:close()
+end
+
+---How to select the text of an operator.
+---@class FindSelection
+---@field approach integer     presses from where the caret was to where the selecting starts
+---@field keys     Shortcut[]  that select from there
+---@field let_go?  Shortcut[]  that leave the caret at the start of the text, if Left does not
+---@field undo     Shortcut[]  that let go and leave the caret where it was
+
+---@param motion CharMotion
+---@param length integer  arrow presses that the text takes
+---@param class  string   of the window
+---@return FindSelection
+local function selection_of(motion, length, class)
+  local approach, step = 0, motion.is_backward and SEL.prev_char or SEL.next_char
+  local let_go, undo = nil, { { "", motion.is_backward and "RIGHT" or "LEFT" } }
+  if is_libreoffice(class) then
+    -- An arrow goes on from the caret there. So the caret has to end at the start of the text, where Right and Left cancel out.
+    approach, step = motion.is_backward and 0 or length, SEL.prev_char
+    let_go = { { "", "RIGHT" }, { "", "LEFT" } }
+    undo = let_go
+    if motion.is_backward then
+      undo = {}
+      for _ = 1, length do
+        undo[#undo + 1] = { "", "RIGHT" }
+      end
+    end
+  end
+  local keys = {}
+  for _ = 1, length do
+    keys[#keys + 1] = step
+  end
+  return { approach = approach, keys = keys, let_go = let_go, undo = undo }
+end
+
+---A motion that still waits for its character.
+---@type { motion: CharMotion, count: integer, operator: FindOperator|nil }|nil
 local asked
-local asked_count = 1
 ---@type CharMotion|nil what ; and , repeat
 local last
 
 ---A find on its way. Its mode holds the keys, which would act on the selected text.
----@type { holds_mode: boolean, leaves_vim: boolean }|nil
+---@type { holds_mode: boolean, leaves_vim: boolean, operator: FindOperator|nil }|nil
 local running
+
+---@param operator FindOperator|nil
+local function enter_mode(operator)
+  -- An edit belongs to the window it was typed in.
+  Submap.registry["F-CHAR"].on_other_window = operator and "NORMAL" or nil
+  Submap.enter("F-CHAR")
+end
 
 ---@param motion    CharMotion
 ---@param count     integer
 ---@param is_repeat boolean
-local function run(motion, count, is_repeat)
+---@param operator? FindOperator
+local function run(motion, count, is_repeat, operator)
   local active = hl.get_active_window()
-  if not active then return Hypr.normal() end
-  Submap.enter("F-CHAR")
-  local find = { holds_mode = true, leaves_vim = false }
+  if not active then
+    if operator then Registers.clear_pending() end
+    return Hypr.normal()
+  end
+  enter_mode(operator)
+  local find = { holds_mode = true, leaves_vim = false, operator = operator }
   running = find
   local address, class = active.address, active.class
   local window = "address:" .. address
 
-  local is_selected, is_over = false, false
-  ---@param text string
-  local function land(text)
-    if is_over then return end
-    is_over = true
+  ---@return boolean
+  local function has_focus()
     local focused = hl.get_active_window()
+    return focused ~= nil and focused.address == address
+  end
+
+  ---Whether nothing has changed since the user typed the command that would make its edit wrong.
+  ---@return boolean
+  local function may_apply()
+    -- A bind of the user's own can switch the submap without a hook of ours.
+    local is_live = find.holds_mode and Submap.active() == "F-CHAR"
+    return is_live and not find.leaves_vim and has_focus() and Submap.may_edit()
+  end
+
+  ---@param keys Shortcut[]
+  local function send(keys)
     -- The arrows would move among the files.
-    local has_left_field = focused and focused.address == address and not Submap.may_edit()
-    if is_selected and not has_left_field then
-      for _, key in ipairs(keys_to_target(text, motion, count, is_repeat, class)) do
-        Hypr.send(key[1], key[2], window)
-      end
+    local has_left_field = has_focus() and not Submap.may_edit()
+    if has_left_field then return end
+    for _, key in ipairs(keys) do
+      Hypr.send(key[1], key[2], window)
     end
+  end
+
+  local function finish()
     if running == find then running = nil end
+    if operator and find.holds_mode then Registers.clear_pending() end
     -- Also when the focus has brought another mode since.
     if find.leaves_vim then return exit_vim() end
-    if find.holds_mode then Hypr.normal() end
+    local is_replaced = operator and Submap.active() ~= "F-CHAR"
+    if find.holds_mode and not is_replaced then Hypr.normal() end
+  end
+
+  ---Select `length` characters and let the operator act on them.
+  ---@param text    string
+  ---@param length  integer
+  ---@param to_edge integer
+  ---@param path    string
+  local function edit(text, length, to_edge, path)
+    expect_primary(path, text, motion, length)
+    local selection = selection_of(motion, length, class)
+    send(keys_to_target(text, motion, selection.approach, to_edge, class))
+
+    local keys = {}
+    for _, key in ipairs(selection.keys) do
+      keys[#keys + 1] = { key[1], key[2], window }
+    end
+    Hypr.send_burst(keys, function(command)
+      local function abandon()
+        send(selection.undo)
+        finish()
+      end
+      if not may_apply() then return abandon() end
+      local is_applied = false
+      -- With `"_` the operator first reads the clipboard, and asks this command again before it edits.
+      local guarded = setmetatable({
+        is_in_window = function() return command.is_in_window() and (is_applied or may_apply()) end,
+        drop = abandon,
+        finish = function(mode)
+          is_applied = true
+          if running == find then running = nil end
+          command.finish(mode)
+        end,
+      }, { __index = command })
+      operator.apply(guarded, selection.let_go)
+    end, finish)
+  end
+
+  ---Act on no text, as `cTx` does right behind an x.
+  local function edit_nothing()
+    if operator.key == "y" then Registers.yank_nothing() end
+    Registers.clear_pending()
+    running = nil
+    Submap.enter(operator.return_mode)
+  end
+
+  local is_selected, is_over = false, false
+  ---@param text  string
+  ---@param path? string
+  local function land(text, path)
+    if is_over then return end
+    is_over = true
+    local presses, to_edge = FindChar.locate(text, motion, count, is_repeat)
+    local is_edit = operator and is_selected and presses and may_apply() and not has_unsure_steps(text)
+    -- F and T leave the character under the cursor alone, f and t include the one they land on.
+    local length = is_edit and (motion.is_backward and presses or presses + 1) or 0
+    if length > 0 then return edit(text, length, to_edge, path) end
+
+    if is_selected then send(keys_to_target(text, motion, not operator and presses or 0, to_edge, class)) end
+    if is_edit then return edit_nothing() end
+    finish()
   end
 
   read_to_line_edge(function()
-    is_selected = find.holds_mode and not is_over
+    is_selected = find.holds_mode and not is_over and (not operator or may_apply())
     local shortcut = motion.is_backward and SEL.to_bol or SEL.to_eol
     if is_selected then Hypr.send(shortcut[1], shortcut[2], window) end
     return is_selected
@@ -283,53 +448,75 @@ local function run(motion, count, is_repeat)
 end
 
 ---Send a find to the vim or shell in a terminal, which knows its own line.
----@param count integer
----@param keys  {[1]: string, [2]: string}[]
-local function send_to_terminal(count, keys)
+---@param count     integer
+---@param keys      Shortcut[]
+---@param operator? FindOperator
+local function send_to_terminal(count, keys, operator)
   local burst = {}
   if count > 1 then
     for digit in tostring(count):gmatch("%d") do
       burst[#burst + 1] = { "", digit }
     end
   end
+  if operator then burst[#burst + 1] = { "", operator.key } end
   for _, key in ipairs(keys) do
     burst[#burst + 1] = key
   end
   -- A burst, because a key sent from its own bind loses its key-up, and the terminal then repeats it.
-  Hypr.send_burst(burst)
+  if not operator then return Hypr.send_burst(burst) end
+  Registers.clear_pending()
+  -- INSERT lets the next keys through, so it must not start ahead of these.
+  Hypr.send_burst(burst, function(command) command.finish(operator.return_mode) end)
 end
 
 ---Return a bind action that waits for the character of f, F, t or T.
----@param motion CharMotion
+---@param motion    CharMotion
+---@param operator? FindOperator
 ---@return fun()
-local function ask(motion)
+local function ask(motion, operator)
   return function()
-    asked, asked_count = motion, VimCount.get()
-    Submap.enter("F-CHAR")
+    asked = { motion = motion, count = VimCount.get(), operator = operator }
+    enter_mode(operator)
   end
 end
 
 ---Return a bind action for ; or ,.
 ---@param is_reverse boolean
+---@param operator?  FindOperator
 ---@return fun()
-local function again(is_reverse)
+local function again(is_reverse, operator)
   return function()
     local count = VimCount.get()
-    if Window.is_terminal() then return send_to_terminal(count, { { "", is_reverse and "COMMA" or "SEMICOLON" } }) end
-    if not last then return end
+    if Window.is_terminal() then
+      return send_to_terminal(count, { { "", is_reverse and "COMMA" or "SEMICOLON" } }, operator)
+    end
+    if not last then
+      if not operator then return end
+      Registers.clear_pending()
+      return Hypr.normal()
+    end
     local motion = { char = last.char, is_till = last.is_till, is_backward = last.is_backward ~= is_reverse }
-    run(motion, count, true)
+    run(motion, count, true, operator)
   end
 end
 
--- stylua: ignore start
-FindChar.forward       = ask({ is_backward = false, is_till = false })
-FindChar.backward      = ask({ is_backward = true,  is_till = false })
-FindChar.till_forward  = ask({ is_backward = false, is_till = true })
-FindChar.till_backward = ask({ is_backward = true,  is_till = true })
-FindChar.next          = again(false)
-FindChar.previous      = again(true)
--- stylua: ignore end
+---The bind actions of f, F, t, T, ; and , after an operator, or without one as plain motions.
+---@param operator? FindOperator
+function FindChar.actions(operator)
+  -- stylua: ignore
+  return {
+    forward       = ask({ is_backward = false, is_till = false }, operator),
+    backward      = ask({ is_backward = true,  is_till = false }, operator),
+    till_forward  = ask({ is_backward = false, is_till = true },  operator),
+    till_backward = ask({ is_backward = true,  is_till = true },  operator),
+    next          = again(false, operator),
+    previous      = again(true, operator),
+  }
+end
+
+for name, action in pairs(FindChar.actions()) do
+  FindChar[name] = action
+end
 
 ---Called from the F-CHAR submap with the typed character and its chord.
 ---@param char string
@@ -337,18 +524,18 @@ FindChar.previous      = again(true)
 ---@param key  string
 function FindChar.take(char, mods, key)
   if running or not asked then return end
-  last = { char = char, is_backward = asked.is_backward, is_till = asked.is_till }
+  local motion, count, operator = asked.motion, asked.count, asked.operator
   asked = nil
-  if not Window.is_terminal() then return run(last, asked_count, false) end
+  last = { char = char, is_backward = motion.is_backward, is_till = motion.is_till }
+  if not Window.is_terminal() then return run(last, count, false, operator) end
   local command = { last.is_backward and "SHIFT" or "", last.is_till and "t" or "f" }
-  send_to_terminal(asked_count, { command, { mods, key } })
-  Hypr.normal()
+  send_to_terminal(count, { command, { mods, key } }, operator)
+  if not operator then Hypr.normal() end
 end
 
 ---Escape or Backspace in F-CHAR.
 function FindChar.cancel()
   if running then return end
-  asked = nil
   Hypr.normal()
 end
 
@@ -360,6 +547,9 @@ end
 
 ---Another mode has taken over, or vim mode is off. A find on its way still puts the caret back.
 function FindChar.on_mode_exit()
+  local operator = asked and asked.operator or running and running.operator
+  if operator then Registers.clear_pending() end
+  asked = nil
   if running then running.holds_mode = false end
 end
 
