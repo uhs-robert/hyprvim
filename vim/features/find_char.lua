@@ -356,6 +356,13 @@ local last
 ---@type { holds_mode: boolean, leaves_vim: boolean, operator: FindOperator|nil }|nil
 local running
 
+---The find that uses the primary selection. After its mode has ended it is no longer `running`, but its app can still
+---change that selection, which a newer find would take for its own.
+---@type table|nil
+local unfinished
+---@type fun()[] start the finds that wait for it; all but the last have been cancelled since
+local waiting = {}
+
 ---@param operator FindOperator|nil
 local function enter_mode(operator)
   -- An edit belongs to the window it was typed in.
@@ -403,13 +410,29 @@ local function run(motion, count, is_repeat, operator)
     end
   end
 
-  local function finish()
+  ---Let the next find start.
+  local function release()
+    if unfinished ~= find then return end
+    unfinished = nil
+    local starts = waiting
+    waiting = {}
+    for _, start in ipairs(starts) do
+      start()
+    end
+  end
+
+  local function leave_mode()
     if running == find then running = nil end
     if operator and find.holds_mode then Registers.clear_pending() end
     -- Also when the focus has brought another mode since.
     if find.leaves_vim then return exit_vim() end
     local is_replaced = operator and Submap.active() ~= "F-CHAR"
     if find.holds_mode and not is_replaced then Hypr.normal() end
+  end
+
+  local function finish()
+    leave_mode()
+    release()
   end
 
   ---Let the operator act on the `length` characters up to the target. The text to the line edge is still selected.
@@ -443,6 +466,7 @@ local function run(motion, count, is_repeat, operator)
           is_applied = true
           if running == find then running = nil end
           command.finish(mode)
+          release()
         end,
       }, { __index = command })
       operator.apply(guarded, selection.let_go)
@@ -474,6 +498,7 @@ local function run(motion, count, is_repeat, operator)
     Registers.clear_pending()
     running = nil
     Submap.enter(operator.return_mode)
+    release()
   end
 
   local is_selected, is_over = false, false
@@ -494,13 +519,21 @@ local function run(motion, count, is_repeat, operator)
     finish()
   end
 
-  read_to_line_edge(function()
-    is_selected = find.holds_mode and not is_over and (not operator or may_apply())
-    local shortcut = motion.is_backward and SEL.to_bol or SEL.to_eol
-    if is_selected then Hypr.send(shortcut[1], shortcut[2], window) end
-    return is_selected
-  end, land)
-  hl.timer(function() land("") end, { timeout = HOLD_TIMEOUT_MS, type = "oneshot" })
+  local function start()
+    local is_cancelled = not find.holds_mode or find.leaves_vim
+    if is_cancelled then return finish() end
+    unfinished = find
+    read_to_line_edge(function()
+      is_selected = find.holds_mode and not is_over and (not operator or may_apply())
+      local shortcut = motion.is_backward and SEL.to_bol or SEL.to_eol
+      if is_selected then Hypr.send(shortcut[1], shortcut[2], window) end
+      return is_selected
+    end, land)
+    hl.timer(function() land("") end, { timeout = HOLD_TIMEOUT_MS, type = "oneshot" })
+  end
+
+  if not unfinished then return start() end
+  waiting[#waiting + 1] = start
 end
 
 ---Send a find to the vim or shell in a terminal, which knows its own line.
@@ -602,7 +635,7 @@ function FindChar.exit_vim()
 end
 
 ---Another mode has taken over, or vim mode is off. A find on its way still puts the caret back, but is no longer
----`running`, so it holds up no newer one.
+---`running`, so the next one can be typed. That one starts once this one has let go.
 function FindChar.on_mode_exit()
   local operator = asked and asked.operator or running and running.operator
   if operator then Registers.clear_pending() end
