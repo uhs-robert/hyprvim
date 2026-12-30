@@ -96,7 +96,8 @@ function Clipboard.save_pre_vim()
       end
     end
     for _, waiter in ipairs(waiters) do
-      waiter()
+      -- The one before it can have started the save of the next session.
+      Clipboard.after_save(waiter)
     end
   end)
 end
