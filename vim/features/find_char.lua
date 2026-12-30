@@ -472,6 +472,7 @@ local function run(motion, count, is_repeat, operator)
       operator.apply(guarded, selection.let_go)
     end
 
+    local has_waited = false
     -- The cut would hide the last one from its register.
     Registers.settle(function()
       if not may_apply() then
@@ -479,17 +480,21 @@ local function run(motion, count, is_repeat, operator)
         return finish()
       end
       local command = Hypr.begin_command()
-      if is_whole_text then return apply(command) end
+      -- In the time it waited, the mouse can have selected something else.
+      if is_whole_text and not has_waited then return apply(command) end
 
-      write_file(path, part_next_to_caret(text, motion, length))
-      send(keys_to_target(text, motion, selection.approach, to_edge, class))
-      send(selection.keys)
+      if not is_whole_text then
+        write_file(path, part_next_to_caret(text, motion, length))
+        send(keys_to_target(text, motion, selection.approach, to_edge, class))
+        send(selection.keys)
+      end
       check_selection(path, length, function(is_expected)
         if is_expected then return apply(command) end
         send(undo)
         finish()
       end)
     end)
+    has_waited = true
   end
 
   ---Act on no text, as `cTx` does right behind an x.
