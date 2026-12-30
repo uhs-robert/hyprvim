@@ -110,7 +110,9 @@ end
 --- @class UnsettledEdit
 --- @field command   HyprVimPendingCommand
 --- @field registers table<string, boolean>  the ones that will hold its text
+--- @field is_chars? boolean  an `x` or `X` without a register
 --- @field settle    fun(cb: fun())  do the work as soon as the app allows it, then call `cb`
+--- @field abandon   fun()  leave the work undone, unless something waits for it
 
 ---@type UnsettledEdit|nil the latest one
 local unsettled
@@ -145,6 +147,12 @@ local function settle_later(command, registers, settle_ms, work)
     if is_ready then start() end
   end
 
+  function edit.abandon()
+    if #waiters > 0 then return end
+    is_started = true
+    unsettled = nil
+  end
+
   unsettled = edit
   hl.timer(function()
     is_ready = true
@@ -161,6 +169,12 @@ end
 function Registers.settle(cb)
   if not unsettled or unsettled.command.extra_read_ms > 0 then return Clipboard.after_save(cb) end
   unsettled.settle(function() Clipboard.after_save(cb) end)
+end
+
+---Let an `x` that follows another one at once go ahead, or a motion typed next would act before it. The text of the first
+---is then missing from the history, where vim puts no `x` at all.
+function Registers.skip_chars()
+  if unsettled and unsettled.is_chars then unsettled.abandon() end
 end
 
 ---Save what the app just cut or copied: to the unnamed register, and to `reg` or else the history.
@@ -248,7 +262,8 @@ end
 ---motion info that the clipboard cannot provide).
 ---@param return_mode? string submap to switch to with the cut (default `"NORMAL"`)
 ---@param command? HyprVimPendingCommand from `send_burst`, when it made the selection
-function Registers.handle_delete(return_mode, command)
+---@param is_chars? boolean for `x` and `X`, see `Registers.skip_chars`
+function Registers.handle_delete(return_mode, command, is_chars)
   if not command then
     return Hypr.send_burst({}, function(started) Registers.handle_delete(return_mode, started) end)
   end
@@ -264,7 +279,9 @@ function Registers.handle_delete(return_mode, command)
   end
 
   if reg == "_" then return edit_without_register(command, cut) end
-  if cut() then save_later(command, reg, CUT_SETTLE_MS, "1", push_numbered) end
+  if not cut() then return end
+  save_later(command, reg, CUT_SETTLE_MS, "1", push_numbered)
+  unsettled.is_chars = is_chars and reg == DEFAULT_REG
 end
 
 ---Handle paste: load the pending register to the clipboard, then send the paste shortcut.

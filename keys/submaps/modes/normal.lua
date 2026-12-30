@@ -57,18 +57,15 @@ local function delete_eol()
   vim.count.clear()
   Hypr.send_burst({ SEL.to_eol }, function(command) vim.registers.handle_delete("NORMAL", command) end)
 end
-local function delete_before()
+local function delete_chars(char)
   local n = vim.count.get()
   local cmds = {}
-  for _ = 1, n do cmds[#cmds + 1] = SEL.prev_char end
-  Hypr.send_burst(cmds, function(command) vim.registers.handle_delete("NORMAL", command) end)
+  for _ = 1, n do cmds[#cmds + 1] = char end
+  vim.registers.skip_chars()
+  Hypr.send_burst(cmds, function(command) vim.registers.handle_delete("NORMAL", command, true) end)
 end
-local function delete_under()
-  local n = vim.count.get()
-  local cmds = {}
-  for _ = 1, n do cmds[#cmds + 1] = SEL.next_char end
-  Hypr.send_burst(cmds, function(command) vim.registers.handle_delete("NORMAL", command) end)
-end
+local function delete_before() delete_chars(SEL.prev_char) end
+local function delete_under()  delete_chars(SEL.next_char) end
 local function paste()         vim.registers.handle_paste("CTRL", "v", "NORMAL", vim.count.get()) end
 local function indent_line()   vim.count.clear() Hypr.send_batch({ { "", "HOME" }, { "", "TAB" } }) end
 local function unindent_line() vim.count.clear() Hypr.send_batch({ { "", "HOME" }, { "SHIFT", "TAB" } }) end
