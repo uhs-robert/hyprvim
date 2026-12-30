@@ -76,7 +76,7 @@ dd          -- Delete line to unnamed (""), register 0 still has yank
 "ap         -- Paste from register a
 ```
 
-**Note:** Registers are stored in tmpfs and cleared on reboot.
+**Note:** Registers are stored in tmpfs and cleared on reboot. When you type `x` several times quickly, `"1-9` keep only the last character.
 
 ## ✏️ Edit Text in Vim/Nvim
 
