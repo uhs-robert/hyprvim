@@ -113,6 +113,7 @@ end
 --- @field is_chars? boolean  an `x` or `X` without a register
 --- @field settle    fun(cb: fun())  do the work as soon as the app allows it, then call `cb`
 --- @field abandon   fun()  leave the work undone, unless something waits for it
+--- @field is_abandoned? boolean  a read that runs already must not save its text
 
 ---@type UnsettledEdit|nil the latest one
 local unsettled
@@ -125,7 +126,7 @@ local WRITE_SETTLE_MS = 50
 ---@param command HyprVimPendingCommand
 ---@param registers table<string, boolean>
 ---@param settle_ms integer
----@param work fun(done: fun())
+---@param work fun(done: fun(), edit: UnsettledEdit)
 local function settle_later(command, registers, settle_ms, work)
   local waiters = {}
   local is_ready, is_started = false, false
@@ -139,7 +140,7 @@ local function settle_later(command, registers, settle_ms, work)
       for _, waiter in ipairs(waiters) do
         waiter()
       end
-    end)
+    end, edit)
   end
 
   function edit.settle(cb)
@@ -150,6 +151,7 @@ local function settle_later(command, registers, settle_ms, work)
   function edit.abandon()
     if #waiters > 0 then return end
     is_started = true
+    edit.is_abandoned = true
     unsettled = nil
   end
 
@@ -188,9 +190,9 @@ local function save_later(command, reg, settle_ms, history, save_history)
   local registers = { [reg] = reg ~= "/", [DEFAULT_REG] = true }
   if reg == DEFAULT_REG then registers[history] = true end
 
-  settle_later(command, registers, settle_ms, function(done)
+  settle_later(command, registers, settle_ms, function(done, edit)
     Clipboard.read_async(1, function(content)
-      if content == "" then return done() end
+      if content == "" or edit.is_abandoned then return done() end
       if reg == "*" then
         Clipboard.write_primary(content)
       else
