@@ -12,7 +12,19 @@ local Clipboard = {} ---@class Clipboard
 function Clipboard.pre_vim_path() return require("hyprvim.config").state_dir .. "/clipboard_pre_vim" end
 
 -- For a wl-paste that never ends, as when the app does not answer, or a hyprctl that never calls back.
-local READ_TIMEOUT_MS = 1000
+local COMMAND_TIMEOUT_MS = 1000
+
+---Run a shell command, then call `cb` once: when it has ended, or at the time limit.
+---@param command string
+---@param cb fun()
+local function run_then(command, cb)
+  local call, name = Callback.register(cb)
+  Hypr.exec(("%s; hyprctl eval '%s'"):format(command, call))
+  hl.timer(function()
+    -- Gone once it has run.
+    if _G[name] then _G[name]() end
+  end, { timeout = COMMAND_TIMEOUT_MS, type = "oneshot" })
+end
 
 ---Read a selection after delay_ms (gives the app time to set it first).
 ---@param flag ""|"--primary "  wl-paste selection flag
@@ -20,21 +32,17 @@ local READ_TIMEOUT_MS = 1000
 ---@param cb fun(content: string)  receives selection text ("" if empty)
 local function read_selection(flag, delay_ms, cb)
   local path = Utils.tmp_path("clip")
-  local is_read = false
   local function finish()
-    if is_read then return end
-    is_read = true
     local f = io.open(path, "r")
     local content = f and (f:read("*a") or "") or ""
     if f then f:close() end
     os.remove(path)
     cb(content)
   end
-  hl.timer(function()
-    local command = "wl-paste %s--no-newline 2>/dev/null >'%s'; hyprctl eval '%s'"
-    Hypr.exec(command:format(flag, path, Callback.register(finish)))
-    hl.timer(finish, { timeout = READ_TIMEOUT_MS, type = "oneshot" })
-  end, { timeout = delay_ms, type = "oneshot" })
+  hl.timer(
+    function() run_then(("wl-paste %s--no-newline 2>/dev/null >'%s'"):format(flag, path), finish) end,
+    { timeout = delay_ms, type = "oneshot" }
+  )
 end
 
 ---Write text to a selection. Writes to a tmpfile via io.open (no Wayland call), then
