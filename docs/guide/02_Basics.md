@@ -237,7 +237,7 @@ d;          - Delete up to the next match of the last f, F, t or T
 
 If the character is not there, nothing changes and `c` stays in NORMAL. The differences above apply here too, and there are more:
 
-- Keys typed before the edit is done are ignored. After `cfx` or `ctx` that costs the first letter if you type it within about 0.07 seconds of the `x`, a very fast roll. At 0.08 seconds and slower that is rare on a quiet machine and more likely on a busy one, mostly in Firefox and Electron apps. `SUPER+ESC` in that time cancels the edit and leaves HyprVim
+- Keys typed before the edit is done are ignored. After `cfx` or `ctx` that costs the first letter if you type it within about 0.07 seconds of the `x`, a very fast roll. At 0.08 seconds and slower that is rare on a quiet machine and more likely on a busy one, mostly in Firefox and Electron apps. A far target takes longer: in GTK 4 about 0.1 seconds at 100 characters and 0.4 seconds at 250. `SUPER+ESC` in that time cancels the edit and leaves HyprVim
 - Deleted text goes to the registers `1` to `9`, as with `dw`. Vim uses the small-delete register `-`, which HyprVim does not have
 - If Hebrew, Arabic or Hindi and related letters are between the cursor and the end of the line (for `F` and `T` the start), nothing changes, because apps disagree on how the arrow keys pass them. On a line that starts with Hebrew or Arabic, nothing may change either, and in GTK and Qt apps the cursor then goes to the end of the line
 - The primary selection, and so the `*` register, is emptied, unless you yank or delete into `*`
