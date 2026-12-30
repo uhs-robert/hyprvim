@@ -69,36 +69,17 @@ end
 
 ---Load a register's content to the clipboard. Empty registers don't touch clipboard.
 ---@param name string register name (e.g. `"a"`, `"*"`)
----@param on_loaded? fun(content: string) called with the register content (empty
---- string when the register is empty) once the clipboard write has been dispatched.
---- For `"*"` this fires only after the async primary-selection read completes,
---- so callers can safely chain a paste without racing the clipboard write.
+---@param on_loaded fun(content: string) called with the register content once apps get it from the clipboard, or at
+--- once with an empty string when the register is empty
 function Registers.load(name, on_loaded)
-  local function done(content)
-    if on_loaded then on_loaded(content) end
+  local function write(content)
+    if content == "" then return on_loaded("") end
+    Clipboard.write(content, nil, function() on_loaded(content) end)
   end
-  if name == "/" then
-    local term = Find.get_term()
-    if term ~= "" then Clipboard.write(term) end
-    done(term)
-    return
-  end
-  if name == "+" then
-    local content = Utils.read_head(Clipboard.pre_vim_path())
-    if content ~= "" then Clipboard.write(content) end
-    done(content)
-    return
-  end
-  if name == "*" then
-    Clipboard.read_primary_async(150, function(content)
-      if content ~= "" then Clipboard.write(content) end
-      done(content)
-    end)
-    return
-  end
-  local content = reg_read(name)
-  if content ~= "" then Clipboard.write(content) end
-  done(content)
+  if name == "/" then return write(Find.get_term()) end
+  if name == "+" then return write(Utils.read_head(Clipboard.pre_vim_path())) end
+  if name == "*" then return Clipboard.read_primary_async(150, write) end
+  write(reg_read(name))
 end
 
 -- Cycle numbered registers 1->9 (oldest drops off, newest->1).
@@ -317,11 +298,11 @@ function Registers.handle_paste(mods, key, return_mode, count)
         command.finish(return_mode)
         return
       end
-      -- 150ms lets wl-copy settle before the paste lands.
-      hl.timer(function()
-        if not Submap.may_edit() then return end
-        Hypr.send_batch(shortcuts, 20, function() command.finish(return_mode) end)
-      end, { timeout = 150, type = "oneshot" })
+      if not Submap.may_edit() then return end
+      for _ = 1, count do
+        Hypr.send(mods, key)
+      end
+      command.finish(return_mode)
     end)
   end)
 end
