@@ -88,10 +88,10 @@ local LONG_BURST_KEYS, LONG_BURST_MS_PER_KEY = 50, 4
 local BURST_TIMEOUT_MS = 3000
 
 ---Collapse what a dropped command selected, so that nothing typed next replaces it.
----@param window string|nil  address of the window that has the selection
+---@param window string|nil  the one that has the selection, as "address:..."
 local function deselect(window)
   if not window then return end
-  hl.dispatch(hl.dsp.send_shortcut({ mods = "", key = "LEFT", window = "address:" .. window }))
+  hl.dispatch(hl.dsp.send_shortcut({ mods = "", key = "LEFT", window = window }))
 end
 
 -- How often NORMAL began by the user's hand, as with Escape. Tells the DELETE of a finished `dd` from one started since.
@@ -172,8 +172,11 @@ function Hyprland.send_burst(shortcuts, cb, on_drop)
   local function run()
     keys_sent = true
     if command.is_in_window() and not is_timed_out then return cb(command) end
-    -- The keys went to whichever window has the focus now, not when the user typed the command.
-    if has_keys then deselect(active_address()[1]) end
+    if has_keys then
+      -- Keys without a window of their own went to whichever has the focus now, not when the user typed the command.
+      local focused = active_address()[1]
+      deselect(shortcuts[1][3] or focused and "address:" .. focused)
+    end
     if not is_timed_out then drop() end
   end
   -- `cb` may cut or copy, which would hide the last cut from its register.

@@ -234,9 +234,9 @@ end
 ---register. Vim semantics: unnamed always fills, `0` only on a register-less yank.
 ---@param mods string modifiers for the copy shortcut (e.g. `"CTRL"`)
 ---@param key string key for the copy shortcut (e.g. `"c"`)
----@param opts? { return_mode?: string, collapse?: boolean } `return_mode`: submap to
---- switch to with the copy (default `"NORMAL"`); `collapse`: send LEFT after the copy
---- to collapse the selection (vim moves the cursor to the start of the yanked text)
+---@param opts? { return_mode?: string, collapse?: boolean|Shortcut[] } `return_mode`: submap to
+--- switch to with the copy (default `"NORMAL"`); `collapse`: send LEFT, or these keys, after the
+--- copy to collapse the selection (vim moves the cursor to the start of the yanked text)
 ---@param command? HyprVimPendingCommand from `send_burst`, when it made the selection
 function Registers.handle_yank(mods, key, opts, command)
   if not command then
@@ -249,7 +249,8 @@ function Registers.handle_yank(mods, key, opts, command)
 
   local function copy()
     Hypr.send(mods, key)
-    if opts.collapse then Hypr.send("", "LEFT") end
+    local collapse = opts.collapse == true and { { "", "LEFT" } } or opts.collapse
+    if collapse then Hypr.send_all(collapse) end
     command.finish(opts.return_mode or "NORMAL")
     return true
   end
@@ -257,6 +258,17 @@ function Registers.handle_yank(mods, key, opts, command)
   if reg == "_" then return edit_without_register(command, copy) end
   copy()
   save_later(command, reg, YANK_SETTLE_MS, "0", function(content) reg_write("0", content) end)
+end
+
+---Yank a motion that covers no text: as in vim, that empties the registers a yank would fill.
+function Registers.yank_nothing()
+  local reg = Registers.get_pending()
+  Registers.clear_pending()
+  if reg == "_" then return end
+  Registers.settle(function()
+    Registers.save(reg == DEFAULT_REG and "0" or reg, "")
+    Registers.save(DEFAULT_REG, "")
+  end)
 end
 
 ---Handle delete: send Ctrl+X, then async-save the clipboard to the pending register.
