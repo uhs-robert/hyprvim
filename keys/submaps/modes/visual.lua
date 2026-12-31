@@ -8,6 +8,8 @@ local count = vim.count
 local reg = vim.registers
 local wk = require("hyprvim.whichkey") ---@class WhichKey
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
+local Window = require("hyprvim.hypr.window") ---@class HyprVimWindow
+local VisualEdit = require("hyprvim.vim.features.visual") ---@class VisualEdit
 local common = require("hyprvim.keys.submaps.common")
 local LEADER = common.keys()
 
@@ -24,8 +26,6 @@ local SEL = motion.shortcuts.SELECT
 -- stylua: ignore start
 local function change_sel()    reg.handle_delete("INSERT") end
 local function delete_sel()    reg.handle_delete("NORMAL") end
-local function backspace_sel() wk.close() reg.handle_delete("NORMAL") end
-local function delete_bol()    motion.send_raw(VS.H) send("", "Delete") normal() end
 local function yank_sel()      reg.handle_yank("CTRL", "c", { collapse = true }) end
 local function yank_bol()      motion.send_sequence(SEL.line_from_end) reg.handle_yank("CTRL", "c", { collapse = true }) end
 local function paste_sel()     reg.handle_paste("CTRL", "v", "NORMAL") end
@@ -45,6 +45,22 @@ local function fmt(key) return function() send("CTRL", key) end end
 ---@return fun()
 local function passthrough(key) return function() send("CTRL", key) normal() end end
 -- stylua: ignore end
+
+---Return an action that deletes the lines of the selection, or runs `in_terminal`, where the copy key would stop the program.
+---@param in_terminal fun()
+---@return fun()
+local function delete_lines_or(in_terminal)
+  return function()
+    wk.close()
+    if Window.is_terminal() then return in_terminal() end
+    VisualEdit.delete_lines()
+  end
+end
+local delete_lines = delete_lines_or(function()
+  motion.send_raw(VS.H)
+  send("", "Delete")
+  normal()
+end)
 
 local footer = common.footer()
 
@@ -107,10 +123,10 @@ Submap.define({
       { "CTRL + r",  vm("CTRL + r"), "Redo", { repeating = true } },
       -- Change / delete / yank / paste
       { "c",         change_sel,    "Change"                                  },
-      { "SHIFT + x", backspace_sel, "BackSpace",  { repeating = true }        },
+      { "SHIFT + x", delete_lines_or(delete_sel), "Delete lines"              },
       { "x",         delete_sel,    nil,          { repeating = true }        },
       { "d",         delete_sel,    "Delete",     { repeating = true }        },
-      { "SHIFT + d", delete_bol,    "Delete to line start"                    },
+      { "SHIFT + d", delete_lines,  "Delete lines"                            },
       { "y",         yank_sel,      "Yank"                                    },
       { "SHIFT + y", yank_bol,      "Yank to line start"                      },
       { "p",         paste_sel,     "Paste",      { repeating = true }        },
@@ -180,3 +196,18 @@ visual_text_object("V-AROUND", "VISUAL", {
   { "w", SEL.inner_word, "Word", SEL.next_word },
   { "p", SEL.inner_para, "Paragraph", SEL.next_para },
 })
+
+-- ---------------------------------------------------------------------------
+-- V-WAIT (an edit of the selection is under way)
+-- ---------------------------------------------------------------------------
+
+Submap.define({
+  name = VisualEdit.WAIT_MODE,
+  operator = true,
+  escape = "NORMAL",
+  -- The edit belongs to the window it was typed in.
+  on_other_window = "NORMAL",
+  on_exit = reg.clear_pending,
+  catchall = "stay",
+  binds = common.exit_rows(),
+}).setup()
