@@ -81,6 +81,11 @@ dw          -- Delete a word to unnamed ("") and small delete (-), register 1 st
 
 `d` and `c` on whole lines fill `"1`, also when you name a register, so `"add` fills both `"a` and `"1`. You can also yank or delete into `"-` yourself. Unlike in Vim, in some apps `x`, `X` or `dw` can take a line break. That text then goes to `"1` instead of `"-`.
 
+Two more differences from Vim:
+
+- A delete with nothing to cut, such as `dd` on an empty line or `x` behind the last character, saves the text that was on the clipboard before
+- A register typed before `v` or `V` counts for the edit that ends VISUAL, so `"avjd` deletes into `"a`. Vim forgets it
+
 **Note:** Registers are stored in tmpfs and cleared on reboot.
 
 ## ✏️ Edit Text in Vim/Nvim

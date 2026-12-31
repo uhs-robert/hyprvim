@@ -101,8 +101,11 @@ local function cycle_numbered()
 end
 
 -- Push content onto the numbered 1-9 ring; skips empty and consecutive-duplicate content.
-local function push_numbered(content)
-  if content == "" or content == reg_read("1") then return end
+---@param content string
+---@param reg string  the register of the delete, which holds the content already: as in vim, `"1dd` also ends up in 2
+local function push_numbered(content, reg)
+  local is_repeat = reg ~= "1" and content == reg_read("1")
+  if content == "" or is_repeat then return end
   cycle_numbered()
   reg_write("1", content)
 end
@@ -112,6 +115,7 @@ end
 --- @field command   HyprVimPendingCommand
 --- @field registers table<string, boolean>  the ones that will hold its text
 --- @field is_chars? boolean  an `x` or `X` without a register
+--- @field fills_history? boolean  a delete: `-` and 1-9 can change, and only its text tells which
 --- @field settle    fun(cb: fun())  do the work as soon as the app allows it, then call `cb`
 --- @field abandon   fun()  leave the work undone, unless something waits for it
 --- @field is_abandoned? boolean  a read that runs already must not save its text
@@ -130,6 +134,7 @@ local WRITE_SETTLE_MS = 50
 ---@param work fun(done: fun(), edit: UnsettledEdit)
 local function settle_later(command, registers, settle_ms, work)
   local waiters = {}
+  local is_long = command.extra_read_ms > 0
   local is_ready, is_started = false, false
   local edit = { command = command, registers = registers }
 
@@ -146,7 +151,7 @@ local function settle_later(command, registers, settle_ms, work)
 
   function edit.settle(cb)
     waiters[#waiters + 1] = cb
-    if is_ready then start() end
+    if is_ready and not is_long then start() end
   end
 
   function edit.abandon()
@@ -159,7 +164,7 @@ local function settle_later(command, registers, settle_ms, work)
   unsettled = edit
   hl.timer(function()
     is_ready = true
-    if #waiters > 0 then start() end
+    if #waiters > 0 and not is_long then start() end
   end, { timeout = MIN_SETTLE_MS, type = "oneshot" })
   hl.timer(start, { timeout = settle_ms + command.extra_read_ms, type = "oneshot" })
 end
@@ -169,8 +174,10 @@ end
 ---ends ahead of the save of the next one.
 ---A long selection is not waited for: that can take seconds, and an early read would get older text.
 ---@param cb fun()
-function Registers.settle(cb)
-  if not unsettled or unsettled.command.extra_read_ms > 0 then return Clipboard.after_save(cb) end
+---@param is_text_needed? boolean  wait for a long selection as well
+function Registers.settle(cb, is_text_needed)
+  local is_long = unsettled and unsettled.command.extra_read_ms > 0
+  if not unsettled or is_long and not is_text_needed then return Clipboard.after_save(cb) end
   unsettled.settle(function() Clipboard.after_save(cb) end)
 end
 
@@ -217,7 +224,7 @@ end
 local function delete_history(kind)
   return function(content, reg)
     if kind.linewise or content:find("\n", 1, true) then
-      push_numbered(content)
+      push_numbered(content, reg)
     elseif reg == DEFAULT_REG then
       reg_write("-", content)
     end
@@ -322,6 +329,9 @@ function Registers.handle_delete(return_mode, command, is_chars, kind)
   if not cut() then return end
   save_later(command, reg, CUT_SETTLE_MS, kind.linewise and "1" or nil, delete_history(kind))
   unsettled.is_chars = is_chars and reg == DEFAULT_REG
+  unsettled.fills_history = true
+  -- The history moves on after the text is saved there, so `"2dd` leaves the older text of 1 in 2.
+  if reg:find("^[2-9]$") then unsettled.registers[reg] = nil end
 end
 
 ---Handle paste: load the pending register to the clipboard, then send the paste shortcut.
@@ -349,7 +359,10 @@ function Registers.handle_paste(mods, key, return_mode, count)
     return command.finish(return_mode)
   end
 
+  local is_text_needed = unsettled ~= nil and unsettled.fills_history and reg:find("^[-1-9]$") ~= nil
   Registers.settle(function()
+    -- The wait for a long selection leaves time to go to another window.
+    if is_text_needed and not command.is_in_window() then return command.drop() end
     Registers.load(reg, function(content)
       if content == "" then
         command.finish(return_mode)
@@ -361,7 +374,7 @@ function Registers.handle_paste(mods, key, return_mode, count)
       end
       command.finish(return_mode)
     end)
-  end)
+  end, is_text_needed)
 end
 
 return Registers
