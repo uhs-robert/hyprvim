@@ -108,7 +108,7 @@ local function is_flag_half(code_point) return code_point >= 0x1F1E6 and code_po
 ---Split text into the pieces that one arrow press passes.
 ---@param text string
 ---@return string[]
-local function caret_steps(text)
+function FindChar.caret_steps(text)
   if not utf8.len(text) then return {} end
   local steps, previous, flag_halves = {}, nil, 0
   for _, code_point in utf8.codes(text) do
@@ -173,7 +173,7 @@ end
 ---@return integer|nil presses  arrow presses from the caret to the target, nil when there are fewer matches
 ---@return integer     to_edge  arrow presses from the caret to the line edge
 function FindChar.locate(text, motion, count, is_repeat)
-  local steps = caret_steps(text)
+  local steps = FindChar.caret_steps(text)
   if motion.is_backward then steps = reversed(steps) end
   return presses_to(steps, motion, count, is_repeat), #steps
 end
@@ -272,7 +272,7 @@ end
 ---@param length integer  arrow presses that the part takes
 ---@return string
 local function part_next_to_caret(text, motion, length)
-  local steps = caret_steps(text)
+  local steps = FindChar.caret_steps(text)
   local first = motion.is_backward and #steps - length + 1 or 1
   return table.concat(steps, "", first, first + length - 1)
 end
