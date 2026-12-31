@@ -445,25 +445,35 @@ function Registers.handle_paste(mods, key, return_mode, count, is_over_selection
     edit = require("hyprvim.vim.features.visual").begin_edit(is_over_selection == true)
     command = Hypr.begin_command()
   end
+  local mode = Submap.current
 
   local is_text_needed = unsettled ~= nil and unsettled.fills_history and reg:find("^[-1-9]$") ~= nil
-  local function load_and_paste()
-    if edit and not edit.may_go_on() then return edit.give_up() end
-    -- The paste takes the selection away, so the end of the mode need not.
+  local function give_up()
+    if edit then return edit.give_up() end
+    command.drop()
+  end
+
+  ---@param keys Shortcut[]
+  local function send_and_finish(keys)
+    -- Escape or another window can have come while the register was loaded.
+    local is_still_wanted = not is_over_selection or (command.is_in_window() and Submap.current == mode)
+    if edit then is_still_wanted = edit.may_go_on() end
+    if not is_still_wanted or not Submap.may_edit() then return give_up() end
+    -- The keys take the selection away, so the end of the mode need not.
     if edit then edit.has_selection = false end
+    Hypr.send_all(keys)
+    command.finish(return_mode)
+  end
+
+  local function load_and_paste()
+    if edit and not edit.may_go_on() then return give_up() end
     -- The wait for a long selection leaves time to go to another window.
     if is_text_needed and not command.is_in_window() then return command.drop() end
     Registers.load(reg, function(content)
-      if content == "" then
-        if not is_over_selection or not Submap.may_edit() then return command.finish(return_mode) end
-        -- This can still be the bind handler, which Hyprland runs again on key-up when it sends keys itself.
-        return Hypr.send_burst({ { "", "Delete" } }, function() command.finish(return_mode) end)
-      end
-      if not Submap.may_edit() then return command.drop() end
-      for _ = 1, count do
-        Hypr.send(mods, key)
-      end
-      command.finish(return_mode)
+      if content ~= "" then return send_and_finish(shortcuts) end
+      if not is_over_selection then return command.finish(return_mode) end
+      -- This can still be the bind handler, which Hyprland runs again on key-up when it sends keys itself.
+      Hypr.send_burst({}, function() send_and_finish({ { "", "Delete" } }) end)
     end)
   end
   if edit then return Registers.settle_for_write(load_and_paste) end

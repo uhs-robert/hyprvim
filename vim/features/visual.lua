@@ -353,18 +353,19 @@ end
 ---character is selected there if nothing was before.
 ---@param edit SelectionEdit
 ---@param text string  what was copied
----@param is_selected boolean  known already
+---@param has_moved boolean  see `Visual.paste_over`
+---@param is_primary boolean  the text was the primary selection as well, which keeps the last one also when nothing is selected
 ---@param cb fun(is_selection: boolean)
-local function tell_selection(edit, text, is_selected, cb)
+local function tell_selection(edit, text, has_moved, is_primary, cb)
   local function is_steps(part, count) return #part < 100 and #FindChar.caret_steps(part) == count end
 
   local spans_lines = text:find("\n.") ~= nil
   -- An empty line and a line break look the same, also after the step.
   if text == "\n" then return cb(false) end
   -- Vim takes the character under the cursor when nothing is selected, so on a line of one character both are right.
-  if spans_lines or is_steps(text, 1) or is_selected then return cb(true) end
+  if spans_lines or is_steps(text, 1) or (has_moved and is_primary) then return cb(true) end
   -- There the step back does not always return to the same place, and the paste would take the wrong text.
-  if text:find(RIGHT_TO_LEFT) then return cb(true) end
+  if text:find(RIGHT_TO_LEFT) then return cb(has_moved or is_primary) end
 
   copy_after_step(edit, text, SEL.next_char, SEL.prev_char, function(after)
     if after:find(RIGHT_TO_LEFT) then return edit.give_up() end
@@ -420,9 +421,13 @@ function Visual.paste_over(kind, has_moved)
     Registers.read(source, function(content)
       if not edit.may_go_on() then return edit.give_up() end
       if not text then return replace(content, nil, true) end
-      -- Most apps put a selection in the primary one. It stays there afterwards, so on its own that proves nothing.
-      local is_selected = has_moved and result.is_primary == true
-      tell_selection(edit, text, is_selected, function(is_selection) replace(content, is_selection and text or nil) end)
+      tell_selection(
+        edit,
+        text,
+        has_moved,
+        result.is_primary == true,
+        function(is_selection) replace(content, is_selection and text or nil) end
+      )
     end)
   end, true)
 end
