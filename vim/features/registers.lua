@@ -439,18 +439,20 @@ function Registers.handle_paste(mods, key, return_mode, count, is_over_selection
     return command.finish(return_mode)
   end
 
-  local is_behind_paste = paste_hold ~= nil
-  if is_behind_paste then
+  local edit ---@type SelectionEdit|nil
+  if paste_hold then
     -- A motion typed during the longer wait would go first.
-    Submap.enter(Registers.WAIT_MODE)
+    edit = require("hyprvim.vim.features.visual").begin_edit(is_over_selection == true)
     command = Hypr.begin_command()
   end
 
   local is_text_needed = unsettled ~= nil and unsettled.fills_history and reg:find("^[-1-9]$") ~= nil
   local function load_and_paste()
-    if is_behind_paste and Submap.current ~= Registers.WAIT_MODE then return end
-    -- The long waits leave time to go to another window.
-    if (is_text_needed or is_behind_paste) and not command.is_in_window() then return command.drop() end
+    if edit and not edit.may_go_on() then return edit.give_up() end
+    -- The paste takes the selection away, so the end of the mode need not.
+    if edit then edit.has_selection = false end
+    -- The wait for a long selection leaves time to go to another window.
+    if is_text_needed and not command.is_in_window() then return command.drop() end
     Registers.load(reg, function(content)
       if content == "" then
         if not is_over_selection or not Submap.may_edit() then return command.finish(return_mode) end
@@ -464,7 +466,7 @@ function Registers.handle_paste(mods, key, return_mode, count, is_over_selection
       command.finish(return_mode)
     end)
   end
-  if is_behind_paste then return Registers.settle_for_write(load_and_paste) end
+  if edit then return Registers.settle_for_write(load_and_paste) end
   Registers.settle(load_and_paste, is_text_needed)
 end
 

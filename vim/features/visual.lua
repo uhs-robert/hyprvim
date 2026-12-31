@@ -168,6 +168,7 @@ local function count_breaks(text) return select(2, text:gsub("\n", "")) end
 ---@class SelectionEdit
 ---@field address string  of the window it was typed in
 ---@field window  string  selector of that window
+---@field has_selection boolean  whether to let go of the text when it is cancelled
 ---@field previous? string  what to put back on the clipboard, nil while it is unchanged
 ---@field release_clipboard? fun()  lets the commands typed since use the clipboard, nil while this edit does not hold it
 ---@field may_go_on fun(): boolean
@@ -183,7 +184,7 @@ function Visual.on_wait_exit()
   Registers.clear_pending()
   local operation = running
   running = nil
-  if not operation then return end
+  if not operation or not operation.has_selection then return end
   local focused = hl.get_active_window()
   -- The arrows would move among the files.
   local has_left_field = focused and focused.address == operation.address and not Submap.may_edit()
@@ -195,13 +196,14 @@ function Visual.on_wait_exit()
   Hypr.send_burst(keys)
 end
 
----Hold the keys for an edit of the selection.
+---Hold the keys for an edit.
+---@param has_selection boolean
 ---@return SelectionEdit|nil  nil when no window has the focus
-local function begin_edit()
+function Visual.begin_edit(has_selection)
   local active = hl.get_active_window()
   if not active then return end
   ---@type SelectionEdit
-  local edit = { address = active.address, window = "address:" .. active.address }
+  local edit = { address = active.address, window = "address:" .. active.address, has_selection = has_selection }
   Submap.enter(WAIT_MODE)
   running = edit
 
@@ -263,7 +265,7 @@ end
 ---well, and cut only if it fits. Otherwise nothing is deleted.
 function Visual.delete_lines()
   VimCount.clear()
-  local edit = begin_edit()
+  local edit = Visual.begin_edit(true)
   if not edit then return end
   local may_go_on, give_up = edit.may_go_on, edit.give_up
 
@@ -347,33 +349,6 @@ function Visual.delete_lines()
   end)
 end
 
----Put text on the clipboard. `Clipboard.write` leaves the type to wl-copy, which takes some 20 ms to guess it. The keys
----are held in that time, and the late copy of a hanging app would be overwritten.
----@param edit SelectionEdit
----@param text string
----@param is_only_if_empty boolean  leave it alone when a text is there
----@param on_set fun()
-local function write_text(edit, text, is_only_if_empty, on_set)
-  local path = Utils.tmp_path("clip")
-  local file = io.open(path, "w")
-  if not file then return edit.give_up() end
-  file:write(text)
-  file:close()
-  local is_over = false
-  local function finish()
-    if is_over then return end
-    is_over = true
-    on_set()
-  end
-  local guard = is_only_if_empty and HAS_TEXT .. " || " or ""
-  local file_name = Utils.sh_escape(path)
-  local answer = Utils.sh_escape((Callback.register(finish)))
-  Hypr.exec(
-    string.format("%swl-copy --type text/plain <%s; hyprctl eval %s; rm -f %s", guard, file_name, answer, file_name)
-  )
-  hl.timer(finish, { timeout = ANSWER_TIMEOUT_MS, type = "oneshot" })
-end
-
 ---Tell a selection from none in an editor that then copies the line of the caret. After one more Shift+arrow, a single
 ---character is selected there if nothing was before.
 ---@param edit SelectionEdit
@@ -399,7 +374,7 @@ local function tell_selection(edit, text, is_selected, cb)
     local may_be_selection = is_unmoved or is_steps(text, 2) and text:sub(-#after) == after
     if not may_be_selection then return cb(false) end
     copy_after_step(edit, text, SEL.prev_char, SEL.next_char, function(before)
-      local has_lost_last = is_unmoved and text:sub(1, #before) == before
+      local has_lost_last = is_unmoved and missing_step(text, before) == "last"
       cb(has_lost_last or not is_steps(before, 1))
     end)
   end)
@@ -414,7 +389,7 @@ function Visual.paste_over(kind, has_moved)
   local count = VimCount.get()
   local source = Registers.get_pending()
   Registers.clear_pending()
-  local edit = begin_edit()
+  local edit = Visual.begin_edit(true)
   if not edit then return end
 
   ---@param content string  of the source register
@@ -426,7 +401,8 @@ function Visual.paste_over(kind, has_moved)
     -- Repeated text and not repeated keys: that is one undo step. And if a late copy is on the clipboard by then, the
     -- paste puts the selection in place of itself, once, and no text is lost.
     local on_clipboard = is_delete and replaced or content:rep(count)
-    write_text(edit, on_clipboard, is_unanswered == true, function()
+    -- Urgent, because the keys are held, and the late copy of a hanging app would be overwritten.
+    Clipboard.write(on_clipboard, is_unanswered and HAS_TEXT or nil, function()
       if not edit.may_go_on() then return edit.give_up() end
       edit.send(is_delete and { "", "Delete" } or { "CTRL", "v" })
       if replaced then Registers.save_replaced(replaced, kind) end
@@ -435,7 +411,7 @@ function Visual.paste_over(kind, has_moved)
       running = nil
       Hypr.normal()
       edit.release_clipboard()
-    end)
+    end, true)
   end
 
   read_selection(edit, function(text, result)

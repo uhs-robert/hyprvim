@@ -82,8 +82,11 @@ function Clipboard.read_primary_async(delay_ms, cb) read_selection("--primary ",
 ---@param text string
 ---@param unless? string  shell condition that skips the write when it holds
 ---@param on_set? fun()  called once apps get the text
-function Clipboard.write(text, unless, on_set)
-  write_selection((#text == 1) and "--type text/plain " or "", text, unless, on_set)
+---@param is_urgent? boolean  save the 20 ms that wl-copy takes to guess the type of a text
+function Clipboard.write(text, unless, on_set, is_urgent)
+  -- The bytes of an image are not UTF-8. As text, apps would paste them as garbage.
+  local is_known_text = is_urgent and utf8.len(text) ~= nil
+  write_selection((#text == 1 or is_known_text) and "--type text/plain " or "", text, unless, on_set)
 end
 
 ---Write text to the Wayland primary selection.
