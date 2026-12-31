@@ -31,7 +31,7 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - `vD` without a motion does nothing, because nothing is selected yet. Vim deletes the line. Some editors copy the line then, so `D` also does nothing where the two cases look the same: with the last character of a line and its break selected, or all of a line of one or two characters
 - A line is a row on screen, so on wrapped text it deletes rows. If the selection reaches over several rows of one line, nothing is deleted
 - In VISUAL HyprVim copies the selection to count its lines, selects the lines and copies them to check that they are the right ones. If they are not, or the app does not hand over a copy within 0.3 seconds, nothing is deleted. That is also so for several paragraphs in a rich-text field that copies a blank line between them
-- Keys typed in that time are ignored. That is about 0.08 seconds for text within a line, 0.11 seconds for several lines and 0.14 to 0.18 seconds with `"_`, longer for a hundred lines or on a busy machine. `ESC` in that time cancels the delete
+- Keys typed in that time are ignored. That is about 0.08 seconds for text within a line, 0.11 seconds for several lines and 0.14 to 0.18 seconds with `"_`, longer for a hundred lines, right after a long delete such as `60x`, or on a busy machine. `ESC` in that time cancels the delete
 - If several lines are selected and the selection has Hebrew, Arabic or a related script in it, nothing is deleted
 - In a terminal they send other keys, which the program in it handles its own way
 

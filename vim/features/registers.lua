@@ -110,7 +110,8 @@ local function push_numbered(content, reg)
   reg_write("1", content)
 end
 
---- A cut or copy that still has clipboard work ahead: reading its text into the registers, or putting the old clipboard back.
+--- A cut or copy that still has clipboard work ahead: reading its text into the registers, or putting the old clipboard
+--- back. `Registers.hold_clipboard` makes one with only the first two fields and `settle`.
 --- @class UnsettledEdit
 --- @field command   HyprVimPendingCommand
 --- @field registers table<string, boolean>  the ones that will hold its text
@@ -179,6 +180,24 @@ function Registers.settle(cb, is_text_needed)
   local is_long = unsettled and unsettled.command.extra_read_ms > 0
   if not unsettled or is_long and not is_text_needed then return Clipboard.after_save(cb) end
   unsettled.settle(function() Clipboard.after_save(cb) end)
+end
+
+---Let `settle` wait for work that uses the clipboard for a while. Call it when nothing is left to settle.
+---@return fun() release  has to be called when the work is done
+function Registers.hold_clipboard()
+  local waiters = {}
+  local work = {
+    command = { extra_read_ms = 0 },
+    registers = {},
+    settle = function(cb) waiters[#waiters + 1] = cb end,
+  }
+  unsettled = work
+  return function()
+    if unsettled == work then unsettled = nil end
+    for _, waiter in ipairs(waiters) do
+      waiter()
+    end
+  end
 end
 
 ---Let an `x` that follows another one at once go ahead, or a motion typed next would act before it. The text of the first
