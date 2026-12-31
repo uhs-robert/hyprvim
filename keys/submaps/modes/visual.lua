@@ -207,7 +207,7 @@ Submap.define({
   escape = "NORMAL",
   -- The edit belongs to the window it was typed in.
   on_other_window = "NORMAL",
-  on_exit = reg.clear_pending,
+  on_exit = VisualEdit.on_wait_exit,
   catchall = "stay",
   binds = common.exit_rows(),
 }).setup()

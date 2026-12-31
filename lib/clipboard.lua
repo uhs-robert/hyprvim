@@ -45,20 +45,25 @@ local function read_selection(flag, delay_ms, cb)
   )
 end
 
----Write text to a selection. Writes to a tmpfile via io.open (no Wayland call), then
+---Write text to a selection; no text empties it. Writes to a tmpfile via io.open (no Wayland call), then
 ---dispatches wl-copy via Hypr.exec so the compositor thread is never blocked.
 ---@param flag string  wl-copy flags ("", "--primary " or "--type text/plain ")
 ---@param text string
 ---@param unless? string  shell condition that skips the write when it holds
 ---@param on_set? fun()  called once apps get the text; wl-copy goes to the background only then
 local function write_selection(flag, text, unless, on_set)
-  local path = Utils.tmp_path("clip")
-  local f = io.open(path, "w")
-  if not f then return on_set and on_set() end
-  f:write(text)
-  f:close()
   local guard = unless and (unless .. " || ") or ""
-  local command = guard .. "wl-copy " .. flag .. "<'" .. path .. "'; rm -f '" .. path .. "'"
+  local command
+  if text == "" then
+    command = guard .. "wl-copy " .. flag .. "--clear"
+  else
+    local path = Utils.tmp_path("clip")
+    local f = io.open(path, "w")
+    if not f then return on_set and on_set() end
+    f:write(text)
+    f:close()
+    command = guard .. "wl-copy " .. flag .. "<'" .. path .. "'; rm -f '" .. path .. "'"
+  end
   if on_set then return run_then(command, on_set) end
   Hypr.exec(command)
 end
