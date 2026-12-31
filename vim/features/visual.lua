@@ -59,7 +59,9 @@ function Visual.copy_selection(window, may_copy, cb, opts)
   end
 
   local copy = Callback.register(function()
-    if not is_over and may_copy() then Hypr.send("CTRL", "c", window) end
+    if is_over then return end
+    if not may_copy() then return finish() end
+    Hypr.send("CTRL", "c", window)
   end)
   -- The time limit can stop wl-paste halfway, so the file gets its name only once it is whole. The first name has no
   -- extension, because wl-paste asks the app for the type that goes with it.
@@ -83,7 +85,9 @@ function Visual.copy_selection(window, may_copy, cb, opts)
     -- 124: timeout has stopped it. An empty clipboard is an error of another number.
     command = string.format("%s; if [ $? -eq 124 ]; then rm -f %s; else %s; fi", save, path, command)
   end
-  Hypr.exec(command .. "; hyprctl eval " .. Utils.sh_escape((Callback.register(finish))))
+  local answer = "hyprctl eval " .. Utils.sh_escape((Callback.register(finish)))
+  -- After an early end nobody takes the file.
+  Hypr.exec(command .. "; " .. answer .. "; rm -f " .. Utils.sh_escape(text_path))
   hl.timer(finish, { timeout = ANSWER_TIMEOUT_MS + extra_ms, type = "oneshot" })
 end
 
@@ -144,11 +148,6 @@ local function count_breaks(text) return select(2, text:gsub("\n", "")) end
 ---The one that holds the keys. Once its mode has ended it is cancelled for good, also when a newer one holds them again.
 ---@type LineDelete|nil
 local running
----The one that uses the clipboard, which can still be a cancelled one.
----@type LineDelete|nil
-local unfinished
----@type fun()|nil starts the one that waits for it
-local start_waiting
 
 ---Called when the wait mode ends. Lets go of the text at once: any later, the user can have selected something else.
 function Visual.on_wait_exit()
@@ -182,8 +181,8 @@ function Visual.delete_lines()
 
   ---@type string|nil what to put back on the clipboard, nil while it is unchanged
   local previous
-  ---@type string|nil what vim mode gives back when it ends
-  local users_clipboard
+  ---@type fun()|nil lets the commands typed since use the clipboard, nil while this delete does not hold it
+  local release_clipboard
 
   ---@return boolean
   local function may_go_on()
@@ -193,22 +192,14 @@ function Visual.delete_lines()
     return is_live and focused ~= nil and focused.address == operation.address and Submap.may_edit()
   end
 
-  local function release()
-    unfinished = nil
-    local start = start_waiting
-    start_waiting = nil
-    if start then start() end
-  end
-
   local function give_up()
     if running == operation then
       Visual.on_wait_exit()
       if Submap.current == Visual.WAIT_MODE then Hypr.normal() end
     end
-    -- The exit from vim mode gives the user's clipboard back, and the copy can have come after that.
-    local wanted = Submap.current == "reset" and users_clipboard or previous
-    if not previous then return release() end
-    Clipboard.write(wanted, nil, release)
+    if not release_clipboard then return end
+    if not previous then return release_clipboard() end
+    Clipboard.write(previous, nil, release_clipboard)
   end
 
   ---@param step { [1]: string, [2]: string }
@@ -226,7 +217,7 @@ function Visual.delete_lines()
         -- The mode ends here because the cut is done, not cancelled.
         running = nil
         command.finish(mode)
-        release()
+        release_clipboard()
       end,
     }, { __index = command })
     Registers.handle_delete("NORMAL", guarded, nil, { linewise = true })
@@ -283,40 +274,30 @@ function Visual.delete_lines()
     end)
   end
 
-  local function start()
-    if running ~= operation then return end
-    unfinished = operation
-    -- The copy would hide the last cut from its register.
-    Registers.settle(function()
-      if not may_go_on() then return give_up() end
-      users_clipboard = Clipboard.has_pre_vim() and Utils.read_head(Clipboard.pre_vim_path()) or nil
-      local previous_path = Utils.tmp_path("clip")
-      Visual.copy_selection(window, may_go_on, function(text)
-        previous = take_file(previous_path)
-        -- Nothing in empty lines can be cut.
-        local has_text = text and text:find("[^\n]")
-        if not has_text or not may_go_on() then return give_up() end
-        local is_one_line = not text:find("\n", 1, true)
-        -- On such a line Home and End go to the wrong end of the selection in GTK, and so to other lines.
-        if not is_one_line and text:find(RIGHT_TO_LEFT) then return give_up() end
-        if is_too_short_to_tell(text) then
-          local may_be_unselected = text:sub(-1) == "\n"
-          if may_be_unselected then return give_up() end
-          if is_one_line then return select_and_cut(text) end
-        end
-        find_caret(text, function(is_selection, caret)
-          if not is_selection or not (is_one_line or caret) then return give_up() end
-          select_and_cut(text, not is_one_line and caret or nil)
-        end)
-      end, { previous_path = previous_path })
-    end)
-  end
-
-  if unfinished then
-    start_waiting = start
-    return
-  end
-  start()
+  -- The copy would hide the last cut from its register.
+  Registers.settle(function()
+    if not may_go_on() then return give_up() end
+    release_clipboard = Registers.hold_clipboard()
+    local previous_path = Utils.tmp_path("clip")
+    Visual.copy_selection(window, may_go_on, function(text)
+      previous = take_file(previous_path)
+      -- Nothing in empty lines can be cut.
+      local has_text = text and text:find("[^\n]")
+      if not has_text or not may_go_on() then return give_up() end
+      local is_one_line = not text:find("\n", 1, true)
+      -- On such a line Home and End go to the wrong end of the selection in GTK, and so to other lines.
+      if not is_one_line and text:find(RIGHT_TO_LEFT) then return give_up() end
+      if is_too_short_to_tell(text) then
+        local may_be_unselected = text:sub(-1) == "\n"
+        if may_be_unselected then return give_up() end
+        if is_one_line then return select_and_cut(text) end
+      end
+      find_caret(text, function(is_selection, caret)
+        if not is_selection or not (is_one_line or caret) then return give_up() end
+        select_and_cut(text, not is_one_line and caret or nil)
+      end)
+    end, { previous_path = previous_path })
+  end, true)
 end
 
 return Visual
