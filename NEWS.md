@@ -19,6 +19,7 @@
 
 ### Bug Fixes
 
+- **`D` and `X` in VISUAL delete whole lines** ([#64](https://github.com/uhs-robert/hyprvim/issues/64)): `D` deleted the text before the selection and kept the selected text, and saved it in no register. `X` deleted only the selection. Both now delete every line that the selection touches, as in Vim, and the text goes to `"1` or the register you name. In line-wise visual mode `D` does what `d` does. The [guide](docs/guide/03_Modes.md#in-visual-mode) lists the differences from Vim.
 - **A config reload turns HyprVim off**: a mode that was on stayed on, but HyprVim no longer knew about it, so NORMAL or NAVIGATE could stay on when the focus moved to an app set to `off`.
 - **Launchers and popups get their keys** ([#41](https://github.com/uhs-robert/hyprvim/issues/41)): with a mode on, typing in a launcher such as rofi ran as commands in the window behind it, so `d` in NAVIGATE could trash a file. HyprVim now steps aside while a launcher or popup has the keyboard and brings the mode back afterwards. This needs Hyprland 0.57 or newer. For popups that share the keyboard with the window it is a guess, which can be wrong in a few cases, see the [Modes guide](docs/guide/03_Modes.md#-launchers-and-popups).
 - **One Escape in NORMAL is one Escape in the app**: the app got it twice, so a single press closed a submenu together with its parent menu.

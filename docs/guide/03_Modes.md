@@ -16,12 +16,23 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - Use navigation keys (`h`, `j`, `k`, `l`, `w`, `b`, etc.) to extend selection
 - Press `y` to yank selection
 - Press `d` to delete selection
+- Press `D` or `X` to delete every line that the selection touches
 - Press `c` to change selection (delete and enter insert)
 - Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `G`, `gn`, and `gi`)
 - Press `ESC` to return to NORMAL mode
 
 > [!NOTE]
 > `gn` and `gi` send the selected text to Vim/Nvim for editing in NORMAL or INSERT mode, respectively
+
+`D` and `X` put the lines in the registers like `dd`. Differences from vim:
+
+- The lines go, but one empty line can stay, as after `d` in line-wise visual mode
+- A line that the selection reaches only at its very start stays. After `vj` from the start of a line, `D` deletes one line and Vim two. If only a line break is selected, nothing happens
+- `vD` without a motion does nothing, because nothing is selected yet. Vim deletes the line
+- A line is a row on screen, so on wrapped text it deletes rows, and not always each one that the selection touches
+- In VISUAL HyprVim copies the selection first to count its lines. Keys typed in that time are ignored. That is about 0.04 seconds for text within a line, up to 0.1 seconds for several lines and 0.1 to 0.25 seconds with `"_`, longer on a busy machine. If the app copies nothing within 0.3 seconds, nothing is deleted
+- If several lines are selected and the selection has Hebrew, Arabic or a related script in it, nothing is deleted
+- In a terminal they send other keys, which the program in it handles its own way
 
 ## ✏️ Insert Mode
 
@@ -103,7 +114,7 @@ Five things differ from Vim in the text fields of a file explorer, because its s
 - A mouse click cancels a pending operator, such as the `d` of `dw`. In Vim the click would be its motion. A click ends VISUAL too, as it does in Vim
 
 > [!WARNING]
-> HyprVim learns about 0.06 seconds late that a field has lost the focus, and later still while the app hangs. Until then it takes your keys for the text. An edit typed right after you leave a field, or while the file explorer does not respond, can still reach the files: `x`, `dd` and a `d` in VISUAL cut them and `D` in VISUAL trashes them. A paste with a count, such as `9p`, that is still running can reach them too. After the switch you are in NAVIGATE, where `d` trashes the selected file.
+> HyprVim learns about 0.06 seconds late that a field has lost the focus, and later still while the app hangs. Until then it takes your keys for the text. An edit typed right after you leave a field, or while the file explorer does not respond, can still reach the files: `x`, `dd` and a `d` or `D` in VISUAL cut them. A paste with a count, such as `9p`, that is still running can reach them too. After the switch you are in NAVIGATE, where `d` trashes the selected file.
 
 It relies on what the app tells Hyprland, so it is a best effort. Look at the mode before you type where it is known to fall short:
 

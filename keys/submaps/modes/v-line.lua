@@ -9,6 +9,7 @@ local lm = vim.line_motion
 local reg = vim.registers
 local wk = require("hyprvim.whichkey") ---@class WhichKey
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
+local Window = require("hyprvim.hypr.window") ---@class HyprVimWindow
 local common = require("hyprvim.keys.submaps.common")
 
 local LEADER = common.keys()
@@ -20,6 +21,13 @@ local function normal() Submap.enter("NORMAL") end
 local function vline() Submap.enter("V-LINE") end
 local function visual() Submap.enter("VISUAL") end
 local function cut_lines(return_mode) reg.handle_delete(return_mode, nil, nil, { linewise = true }) end
+local function delete_lines()
+  lm.reset()
+  if not Window.is_terminal() then return cut_lines("NORMAL") end
+  motion.send_raw(VS.H)
+  send("", "Delete")
+  normal()
+end
 
 ---Return an action that extends the selection by [count] lines or paragraphs. Does nothing in a file explorer's text
 ---field: no Up or Down is sent there, and the Home and End around them would undo the selection.
@@ -81,7 +89,7 @@ Submap.define({
       { "SHIFT + x", function() wk.close() lm.reset() cut_lines("NORMAL") end, "BackSpace", { repeating = true } },
       { "x",         function() lm.reset() cut_lines("NORMAL") end, nil, { repeating = true } },
       { "d",         function() lm.reset() cut_lines("NORMAL") end, "Delete", { repeating = true } },
-      { "SHIFT + d", function() lm.reset() motion.send_raw(VS.H) send("", "Delete") normal() end, "Delete to line start" },
+      { "SHIFT + d", delete_lines, "Delete" },
       { "y",         function() lm.reset() reg.handle_yank("CTRL", "c", { collapse = true }) end, "Yank", { repeating = true } },
       { "p",         function() reg.handle_paste("CTRL", "v", "NORMAL") end, "Paste", { repeating = true } },
       -- Normal shortcuts passthrough
