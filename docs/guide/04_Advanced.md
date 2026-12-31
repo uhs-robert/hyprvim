@@ -56,14 +56,15 @@ Prefix any yank, delete, or paste operation with `"<register>`:
 
 ### Special Registers
 
-| Register | Name       | Description                                                 |
-| -------- | ---------- | ----------------------------------------------------------- |
-| `""`     | Unnamed    | Default register, syncs with system clipboard               |
-| `"0`     | Yank       | Last yanked text, preserved during deletes                  |
-| `"_`     | Black Hole | Delete without affecting clipboard                          |
-| `"/`     | Search     | Last search term (read-only)                                |
-| `"a-z`   | Named      | User-defined storage registers                              |
-| `"1-9`   | Numbered   | Unnamed deletes, newest in 1 (back-to-back repeats skipped) |
+| Register | Name         | Description                                                                         |
+| -------- | ------------ | ----------------------------------------------------------------------------------- |
+| `""`     | Unnamed      | Default register, syncs with system clipboard                                       |
+| `"0`     | Yank         | Last yanked text, preserved during deletes                                          |
+| `"_`     | Black Hole   | Delete without affecting clipboard                                                  |
+| `"/`     | Search       | Last search term (read-only)                                                        |
+| `"a-z`   | Named        | User-defined storage registers                                                      |
+| `"1-9`   | Numbered     | Deletes of whole lines or several lines, newest in 1 (back-to-back repeats skipped) |
+| `"-`     | Small Delete | Last delete within a line, such as `x`, `dw` or `dfx`, without a register           |
 
 ### Register Workflow Example
 
@@ -74,9 +75,13 @@ dd          -- Delete line to unnamed (""), register 0 still has yank
 "ayy        -- Yank another line to register a
 "_dd        -- Delete line without overwriting clipboard
 "ap         -- Paste from register a
+dw          -- Delete a word to unnamed ("") and small delete (-), register 1 still has the line from dd
+"1p         -- Paste that line
 ```
 
-**Note:** Registers are stored in tmpfs and cleared on reboot. When you type `x` several times quickly, `"1-9` keep only the last character.
+`d` and `c` on whole lines fill `"1`, also when you name a register, so `"add` fills both `"a` and `"1`. You can also yank or delete into `"-` yourself. Unlike in Vim, in some apps `x`, `X` or `dw` can take a line break. That text then goes to `"1` instead of `"-`.
+
+**Note:** Registers are stored in tmpfs and cleared on reboot.
 
 ## ✏️ Edit Text in Vim/Nvim
 

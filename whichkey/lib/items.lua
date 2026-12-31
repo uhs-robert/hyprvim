@@ -117,6 +117,7 @@ function Items.build_register_items(sm)
   add('"', "default", reg_dir .. '/"', "Unnamed register (default)")
   add("0", "yank", reg_dir .. "/0", "Yank register (last yank)")
   items[#items + 1] = make_item("_", "", "", "Black hole register")
+  add("-", "small", reg_dir .. "/-")
   for _, n in ipairs({ "1", "2", "3", "4", "5", "6", "7", "8", "9" }) do
     add(n, "delete", reg_dir .. "/" .. n)
   end

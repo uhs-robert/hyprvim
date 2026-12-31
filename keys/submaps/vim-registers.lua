@@ -37,6 +37,7 @@ Submap.define({
     -- stylua: ignore start
     result[#result + 1] = { "SHIFT + APOSTROPHE", function() set('"') end, "Unnamed register (default)" }
     result[#result + 1] = { "0",                  function() set("0") end, "Yank register (last yank)"  }
+    result[#result + 1] = { "MINUS",              function() set("-") end, "Small delete register"      }
     result[#result + 1] = { "SHIFT + MINUS",      function() set("_") end, "Black hole register"        }
     result[#result + 1] = { "SHIFT + EQUAL",      function() set("+") end, "System clipboard"           }
     result[#result + 1] = { "SHIFT + 8",          function() set("*") end, "Primary selection"          }
