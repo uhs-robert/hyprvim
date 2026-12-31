@@ -23,6 +23,9 @@ local Registers = {}
 
 local DEFAULT_REG = '"'
 
+---Mode that holds the keys while an edit waits for the app or the clipboard.
+Registers.WAIT_MODE = "V-WAIT"
+
 local function state_dir() return require("hyprvim.config").state_dir .. "/registers" end
 local function reg_path(name) return state_dir() .. "/" .. name end
 local function pending_path() return state_dir() .. "/pending-register" end
@@ -68,19 +71,25 @@ function Registers.save(name, content)
   reg_write(name, content)
 end
 
+---Read a register.
+---@param name string register name (e.g. `"a"`, `"*"`)
+---@param cb fun(content: string)  at once, except for `*`
+function Registers.read(name, cb)
+  if name == "/" then return cb(Find.get_term()) end
+  if name == "+" then return cb(Utils.read_head(Clipboard.pre_vim_path())) end
+  if name == "*" then return Clipboard.read_primary_async(150, cb) end
+  cb(reg_read(name))
+end
+
 ---Load a register's content to the clipboard. Empty registers don't touch clipboard.
 ---@param name string register name (e.g. `"a"`, `"*"`)
 ---@param on_loaded fun(content: string) called with the register content once apps get it from the clipboard, or at
 --- once with an empty string when the register is empty
 function Registers.load(name, on_loaded)
-  local function write(content)
+  Registers.read(name, function(content)
     if content == "" then return on_loaded("") end
     Clipboard.write(content, nil, function() on_loaded(content) end)
-  end
-  if name == "/" then return write(Find.get_term()) end
-  if name == "+" then return write(Utils.read_head(Clipboard.pre_vim_path())) end
-  if name == "*" then return Clipboard.read_primary_async(150, write) end
-  write(reg_read(name))
+  end)
 end
 
 -- Cycle numbered registers 1->9 (oldest drops off, newest->1).
@@ -170,6 +179,38 @@ local function settle_later(command, registers, settle_ms, work)
   hl.timer(start, { timeout = settle_ms + command.extra_read_ms, type = "oneshot" })
 end
 
+-- An app takes the text off the clipboard a moment after the paste key, a slow one this long.
+local PASTE_HOLD_MS = 200
+
+--- @class PasteHold
+--- @field waiters     (fun())[]
+--- @field is_session_over boolean  what the next session does has to come after the restore of the clipboard
+
+---@type PasteHold|nil set while the app may still have to take the text of a paste over a selection
+local paste_hold
+
+---Keep the text on the clipboard until the app has had time to take it. Call it with the paste key.
+function Registers.hold_paste()
+  local hold = { waiters = {}, is_session_over = false }
+  paste_hold = hold
+  hl.timer(function()
+    if paste_hold == hold then paste_hold = nil end
+    for _, waiter in ipairs(hold.waiters) do
+      waiter()
+    end
+  end, { timeout = PASTE_HOLD_MS, type = "oneshot" })
+end
+
+---Whether `cb` has to wait for the app to take the pasted text. Most commands send keys, which the app takes in order,
+---and a wait would let the motion typed next go first. The restore of the user's clipboard and `r` write to it themselves.
+---@param hold PasteHold
+---@param cb fun()
+---@return boolean
+local function must_follow_paste(hold, cb)
+  if cb == Clipboard.restore_pre_vim then hold.is_session_over = true end
+  return hold.is_session_over or Submap.is_suspended()
+end
+
 ---Finish the clipboard work of the last cut or copy, and the save of the user's clipboard, then call `cb`. Needed before
 ---anything else changes the clipboard. Callbacks run in the order they came, which keeps the restore of a session that
 ---ends ahead of the save of the next one.
@@ -177,9 +218,23 @@ end
 ---@param cb fun()
 ---@param is_text_needed? boolean  wait for a long selection as well
 function Registers.settle(cb, is_text_needed)
+  if paste_hold and must_follow_paste(paste_hold, cb) then
+    paste_hold.waiters[#paste_hold.waiters + 1] = function() Registers.settle(cb, is_text_needed) end
+    return
+  end
   local is_long = unsettled and unsettled.command.extra_read_ms > 0
   if not unsettled or is_long and not is_text_needed then return Clipboard.after_save(cb) end
   unsettled.settle(function() Clipboard.after_save(cb) end)
+end
+
+---As `settle` with the text needed, and wait also for the app to take a pasted text. For work that writes to the clipboard.
+---@param cb fun()
+function Registers.settle_for_write(cb)
+  Registers.settle(function()
+    if not paste_hold then return cb() end
+    -- By the end of the wait there can be another cut.
+    paste_hold.waiters[#paste_hold.waiters + 1] = function() Registers.settle_for_write(cb) end
+  end, true)
 end
 
 ---Let `settle` wait for work that uses the clipboard for a while. Call it when nothing is left to settle.
@@ -249,6 +304,11 @@ local function delete_history(kind)
     end
   end
 end
+
+---Save text that a paste has replaced. As in vim, a register typed with the paste is only where its text came from.
+---@param content string
+---@param kind DeleteKind
+function Registers.save_replaced(content, kind) save_to_registers(DEFAULT_REG, content, delete_history(kind)) end
 
 ---Save what the app just cut or copied, see `save_to_registers`.
 ---@param command HyprVimPendingCommand
@@ -358,7 +418,8 @@ end
 ---@param key string key for the paste shortcut (e.g. `"v"`)
 ---@param return_mode? string submap to switch to after pasting (default `"NORMAL"`)
 ---@param count? integer how many times to send the paste shortcut (default 1)
-function Registers.handle_paste(mods, key, return_mode, count)
+---@param is_over_selection? boolean as in vim, an empty register then deletes the selection
+function Registers.handle_paste(mods, key, return_mode, count, is_over_selection)
   return_mode = return_mode or "NORMAL"
   local command = Hypr.begin_command()
   count = (count and count > 0) and count or 1
@@ -378,22 +439,33 @@ function Registers.handle_paste(mods, key, return_mode, count)
     return command.finish(return_mode)
   end
 
+  local is_behind_paste = paste_hold ~= nil
+  if is_behind_paste then
+    -- A motion typed during the longer wait would go first.
+    Submap.enter(Registers.WAIT_MODE)
+    command = Hypr.begin_command()
+  end
+
   local is_text_needed = unsettled ~= nil and unsettled.fills_history and reg:find("^[-1-9]$") ~= nil
-  Registers.settle(function()
-    -- The wait for a long selection leaves time to go to another window.
-    if is_text_needed and not command.is_in_window() then return command.drop() end
+  local function load_and_paste()
+    if is_behind_paste and Submap.current ~= Registers.WAIT_MODE then return end
+    -- The long waits leave time to go to another window.
+    if (is_text_needed or is_behind_paste) and not command.is_in_window() then return command.drop() end
     Registers.load(reg, function(content)
       if content == "" then
-        command.finish(return_mode)
-        return
+        if not is_over_selection or not Submap.may_edit() then return command.finish(return_mode) end
+        -- This can still be the bind handler, which Hyprland runs again on key-up when it sends keys itself.
+        return Hypr.send_burst({ { "", "Delete" } }, function() command.finish(return_mode) end)
       end
-      if not Submap.may_edit() then return end
+      if not Submap.may_edit() then return command.drop() end
       for _ = 1, count do
         Hypr.send(mods, key)
       end
       command.finish(return_mode)
     end)
-  end, is_text_needed)
+  end
+  if is_behind_paste then return Registers.settle_for_write(load_and_paste) end
+  Registers.settle(load_and_paste, is_text_needed)
 end
 
 return Registers

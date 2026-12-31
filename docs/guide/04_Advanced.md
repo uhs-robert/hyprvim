@@ -81,10 +81,12 @@ dw          -- Delete a word to unnamed ("") and small delete (-), register 1 st
 
 `d` and `c` on whole lines fill `"1`, also when you name a register, so `"add` fills both `"a` and `"1`. You can also yank or delete into `"-` yourself. Unlike in Vim, in some apps `x`, `X` or `dw` can take a line break. That text then goes to `"1` instead of `"-`.
 
+`p` over a selection saves the text it replaces in the same way: in `""` and in `"-` or `"1`, never in the register you name for the paste. `P` over a selection changes no register. See [VISUAL mode](03_Modes.md#in-visual-mode) for the details.
+
 Two more differences from Vim:
 
 - A delete with nothing to cut, such as `dd` on an empty line or `x` behind the last character, saves the text that was on the clipboard before
-- A register typed before `v` or `V` counts for the edit that ends VISUAL, so `"avjd` deletes into `"a`. Vim forgets it
+- A register typed before `v` or `V` counts for the edit that ends VISUAL, so `"avjd` deletes into `"a`, and `"avep` pastes from it. Vim forgets it
 
 **Note:** Registers are stored in tmpfs and cleared on reboot.
 

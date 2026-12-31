@@ -10,6 +10,7 @@ local reg = vim.registers
 local wk = require("hyprvim.whichkey") ---@class WhichKey
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local Window = require("hyprvim.hypr.window") ---@class HyprVimWindow
+local VisualEdit = require("hyprvim.vim.features.visual") ---@class VisualEdit
 local common = require("hyprvim.keys.submaps.common")
 
 local LEADER = common.keys()
@@ -27,6 +28,17 @@ local function delete_lines()
   motion.send_raw(VS.H)
   send("", "Delete")
   normal()
+end
+local function paste_lines()
+  lm.reset()
+  reg.handle_paste("CTRL", "v", "NORMAL", count.get(), not Window.is_terminal())
+end
+---Paste over the lines and save the text that goes. In a terminal it only pastes.
+local function paste_and_save()
+  wk.close()
+  if Window.is_terminal() then return paste_lines() end
+  lm.reset()
+  VisualEdit.paste_over({ linewise = true }, true)
 end
 
 ---Return an action that extends the selection by [count] lines or paragraphs. Does nothing in a file explorer's text
@@ -91,7 +103,8 @@ Submap.define({
       { "d",         function() lm.reset() cut_lines("NORMAL") end, "Delete", { repeating = true } },
       { "SHIFT + d", delete_lines, "Delete" },
       { "y",         function() lm.reset() reg.handle_yank("CTRL", "c", { collapse = true }) end, "Yank", { repeating = true } },
-      { "p",         function() reg.handle_paste("CTRL", "v", "NORMAL") end, "Paste", { repeating = true } },
+      { "p",         paste_and_save, "Paste" },
+      { "SHIFT + p", paste_lines, "Paste, keep registers", { repeating = true } },
       -- Normal shortcuts passthrough
       { "CTRL + x", function() send("CTRL", "x") normal() end, nil, { repeating = true } },
       { "CTRL + p", function() send("CTRL", "v") normal() end, nil, { repeating = true } },

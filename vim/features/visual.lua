@@ -17,10 +17,12 @@ local Visual = {}
 local SEL = shortcuts.SELECT
 local UP, HOME, END = { "", "UP" }, { "", "HOME" }, { "", "END" }
 
----Mode that holds the keys while an edit waits for the app. They would change the selection.
-Visual.WAIT_MODE = "V-WAIT"
+-- The keys would change the selection.
+local WAIT_MODE = Registers.WAIT_MODE
 
 local COPY_TIMEOUT_S = 0.3
+-- Shell condition: an app offers text on the clipboard.
+local HAS_TEXT = "wl-paste --list-types 2>/dev/null | grep -qE '^text/|STRING'"
 -- For a hyprctl that never calls back.
 local ANSWER_TIMEOUT_MS = 1500
 -- An app needs this long for each of many selecting keys.
@@ -41,32 +43,42 @@ end
 --- @class CopyOptions
 --- @field previous_path? string  file that gets what is on the clipboard, which the copy replaces. If that cannot be read within the time limit, there is no file and nothing is copied
 --- @field extra_ms? integer  more time for the app
+--- @field with_primary? boolean  compare the text with the primary selection as it was before the copy
+
+--- @class CopyResult
+--- @field text? string  nil when the app has not handed over all of a text within the time limit
+--- @field is_empty? boolean  it has not even offered one, as with nothing selected, in a password field, or while it hangs
+--- @field is_primary? boolean  the text was the primary selection as well
 
 ---Copy the selection and wait until its text is on the clipboard.
 ---@param window string  selector of the window to copy in
 ---@param may_copy fun(): boolean  asked right before the copy key is sent
----@param cb fun(text: string|nil)  nil when the app has not handed over all of a text within the time limit
+---@param cb fun(text: string|nil, result: CopyResult)
 ---@param opts? CopyOptions
 function Visual.copy_selection(window, may_copy, cb, opts)
   opts = opts or {}
   local extra_ms = opts.extra_ms or 0
   local text_path = Utils.tmp_path("selection")
-  local is_over = false
-  local function finish()
+  local is_over, is_sent = false, false
+  ---@param is_clipboard_empty? boolean
+  ---@param is_primary? boolean
+  local function finish(is_clipboard_empty, is_primary)
     if is_over then return end
     is_over = true
-    cb(take_file(text_path))
+    local text = take_file(text_path)
+    cb(text, { text = text, is_empty = not text and is_sent and is_clipboard_empty, is_primary = is_primary })
   end
 
   local copy = Callback.register(function()
     if is_over then return end
     if not may_copy() then return finish() end
+    is_sent = true
     Hypr.send("CTRL", "c", window)
   end)
-  -- The time limit can stop wl-paste halfway, so the file gets its name only once it is whole. The first name has no
-  -- extension, because wl-paste asks the app for the type that goes with it.
+  -- The time limit can stop wl-paste halfway, so the file gets its name only once it is whole. Without a type it could
+  -- get Chromium's own data from an editor that copies an empty line.
   local wait_for_text =
-    [[until wl-paste --no-newline >"$0-part" 2>/dev/null && [ -s "$0-part" ] && mv "$0-part" "$0"; do sleep 0.005; done]]
+    [[until wl-paste --type text --no-newline >"$0-part" 2>/dev/null && [ -s "$0-part" ] && mv "$0-part" "$0"; do sleep 0.005; done]]
   local command = table.concat({
     -- or the older text would be taken for the copy
     "wl-copy --clear",
@@ -78,17 +90,29 @@ function Visual.copy_selection(window, may_copy, cb, opts)
       Utils.sh_escape(text_path)
     ),
     "rm -f " .. Utils.sh_escape(text_path .. "-part"),
+    -- A text that the app has offered but not handed over is there as well.
+    string.format("[ -e %s ] || %s || is_empty=true", Utils.sh_escape(text_path), HAS_TEXT),
   }, "; ")
+  local primary_path = Utils.sh_escape(text_path .. "-primary")
+  if opts.with_primary then
+    command = string.format("%s; cmp -s %s %s && is_primary=true", command, primary_path, Utils.sh_escape(text_path))
+  end
   if opts.previous_path then
     local path = Utils.sh_escape(opts.previous_path)
     local save = string.format("timeout %s wl-paste --no-newline 2>/dev/null >%s", COPY_TIMEOUT_S, path)
     -- 124: timeout has stopped it. An empty clipboard is an error of another number.
     command = string.format("%s; if [ $? -eq 124 ]; then rm -f %s; else %s; fi", save, path, command)
   end
-  local answer = "hyprctl eval " .. Utils.sh_escape((Callback.register(finish)))
+  if opts.with_primary then
+    -- Read first: with nothing selected, Chromium puts the copied line there as well.
+    local read_primary = "timeout 0.1 wl-paste --primary --no-newline 2>/dev/null >"
+    command = string.format("%s%s; %s; rm -f %s", read_primary, primary_path, command, primary_path)
+  end
+  local _, finish_name = Callback.register(finish)
+  local answer = string.format('hyprctl eval "%s(${is_empty:-false}, ${is_primary:-false})"', finish_name)
   -- After an early end nobody takes the file.
   Hypr.exec(command .. "; " .. answer .. "; rm -f " .. Utils.sh_escape(text_path))
-  hl.timer(finish, { timeout = ANSWER_TIMEOUT_MS + extra_ms, type = "oneshot" })
+  hl.timer(function() finish() end, { timeout = ANSWER_TIMEOUT_MS + extra_ms, type = "oneshot" })
 end
 
 -- Some editors copy the line when nothing is selected. If the text is no longer than this and could be such a line,
@@ -140,13 +164,18 @@ end
 ---@return integer
 local function count_breaks(text) return select(2, text:gsub("\n", "")) end
 
----A `D` or `X` on its way.
----@class LineDelete
+---An edit of the selection on its way.
+---@class SelectionEdit
 ---@field address string  of the window it was typed in
 ---@field window  string  selector of that window
+---@field previous? string  what to put back on the clipboard, nil while it is unchanged
+---@field release_clipboard? fun()  lets the commands typed since use the clipboard, nil while this edit does not hold it
+---@field may_go_on fun(): boolean
+---@field give_up fun()  leave the text as it is
+---@field send fun(step: Shortcut)
 
 ---The one that holds the keys. Once its mode has ended it is cancelled for good, also when a newer one holds them again.
----@type LineDelete|nil
+---@type SelectionEdit|nil
 local running
 
 ---Called when the wait mode ends. Lets go of the text at once: any later, the user can have selected something else.
@@ -166,44 +195,77 @@ function Visual.on_wait_exit()
   Hypr.send_burst(keys)
 end
 
+---Hold the keys for an edit of the selection.
+---@return SelectionEdit|nil  nil when no window has the focus
+local function begin_edit()
+  local active = hl.get_active_window()
+  if not active then return end
+  ---@type SelectionEdit
+  local edit = { address = active.address, window = "address:" .. active.address }
+  Submap.enter(WAIT_MODE)
+  running = edit
+
+  function edit.may_go_on()
+    -- A bind of the user's own can switch the submap without a hook of ours.
+    local is_live = running == edit and Submap.active() == WAIT_MODE
+    local focused = hl.get_active_window()
+    return is_live and focused ~= nil and focused.address == edit.address and Submap.may_edit()
+  end
+
+  function edit.give_up()
+    if running == edit then
+      Visual.on_wait_exit()
+      if Submap.current == WAIT_MODE then Hypr.normal() end
+    end
+    if not edit.release_clipboard then return end
+    if not edit.previous then return edit.release_clipboard() end
+    Clipboard.write(edit.previous, nil, edit.release_clipboard)
+  end
+
+  function edit.send(step) Hypr.send(step[1], step[2], edit.window) end
+  return edit
+end
+
+---Copy the selection for an edit that has just begun.
+---@param edit SelectionEdit
+---@param cb fun(text: string|nil, result: CopyResult)
+---@param with_primary? boolean
+local function read_selection(edit, cb, with_primary)
+  -- The copy would hide the last cut from its register.
+  Registers.settle_for_write(function()
+    if not edit.may_go_on() then return edit.give_up() end
+    edit.release_clipboard = Registers.hold_clipboard()
+    local previous_path = Utils.tmp_path("clip")
+    Visual.copy_selection(edit.window, edit.may_go_on, function(text, result)
+      edit.previous = take_file(previous_path)
+      cb(text, result)
+    end, { previous_path = previous_path, with_primary = with_primary })
+  end)
+end
+
+---Copy again after one more Shift+arrow, and take that step back.
+---@param edit SelectionEdit
+---@param text string  the selection before the step
+---@param step Shortcut
+---@param back Shortcut
+---@param cb fun(after: string)
+local function copy_after_step(edit, text, step, back, cb)
+  edit.send(step)
+  Visual.copy_selection(edit.window, edit.may_go_on, function(after)
+    if not after or not edit.may_go_on() then return edit.give_up() end
+    if after ~= text then edit.send(back) end
+    cb(after)
+  end)
+end
+
 ---Delete every line that the selection touches, as `D` and `X` do. Not for a terminal: Ctrl+C stops the program in it.
 ---No app tells which lines those are, so the keys that select them follow from the copied text. The result is copied as
 ---well, and cut only if it fits. Otherwise nothing is deleted.
 function Visual.delete_lines()
   VimCount.clear()
-  local active = hl.get_active_window()
-  if not active then return end
-  local window = "address:" .. active.address
-  ---@type LineDelete
-  local operation = { address = active.address, window = window }
-  Submap.enter(Visual.WAIT_MODE)
-  running = operation
-
-  ---@type string|nil what to put back on the clipboard, nil while it is unchanged
-  local previous
-  ---@type fun()|nil lets the commands typed since use the clipboard, nil while this delete does not hold it
-  local release_clipboard
-
-  ---@return boolean
-  local function may_go_on()
-    -- A bind of the user's own can switch the submap without a hook of ours.
-    local is_live = running == operation and Submap.active() == Visual.WAIT_MODE
-    local focused = hl.get_active_window()
-    return is_live and focused ~= nil and focused.address == operation.address and Submap.may_edit()
-  end
-
-  local function give_up()
-    if running == operation then
-      Visual.on_wait_exit()
-      if Submap.current == Visual.WAIT_MODE then Hypr.normal() end
-    end
-    if not release_clipboard then return end
-    if not previous then return release_clipboard() end
-    Clipboard.write(previous, nil, release_clipboard)
-  end
-
-  ---@param step { [1]: string, [2]: string }
-  local function send(step) Hypr.send(step[1], step[2], window) end
+  local edit = begin_edit()
+  if not edit then return end
+  local may_go_on, give_up = edit.may_go_on, edit.give_up
 
   local function cut()
     local command = Hypr.begin_command()
@@ -217,7 +279,7 @@ function Visual.delete_lines()
         -- The mode ends here because the cut is done, not cancelled.
         running = nil
         command.finish(mode)
-        release_clipboard()
+        edit.release_clipboard()
       end,
     }, { __index = command })
     Registers.handle_delete("NORMAL", guarded, nil, { linewise = true })
@@ -231,15 +293,15 @@ function Visual.delete_lines()
     local breaks = count_breaks(touched)
     local keys = caret and keys_to_whole_lines(breaks, caret, touched ~= text) or SEL.line_from_end
     for _, key in ipairs(keys) do
-      send(key)
+      edit.send(key)
     end
-    Visual.copy_selection(window, may_go_on, function(lines)
+    Visual.copy_selection(edit.window, may_go_on, function(lines)
       local has_lines = lines and lines:find(touched, 1, true) and count_breaks(lines) == breaks
       local may_be_unselected = lines == text and is_too_short_to_tell(text)
       if not has_lines or may_be_unselected or not may_go_on() then return give_up() end
       if Registers.get_pending() ~= "_" then return cut() end
       -- That keeps what is on the clipboard, which must not be the copy.
-      Clipboard.write(previous, nil, function()
+      Clipboard.write(edit.previous, nil, function()
         if not may_go_on() then return give_up() end
         cut()
       end)
@@ -252,51 +314,140 @@ function Visual.delete_lines()
   ---@param text string  not `is_too_short_to_tell`, or with a break before its one character
   ---@param cb fun(is_selection: boolean, caret: "start"|"end"|nil)
   local function find_caret(text, cb)
-    local function probe(step, back, on_copied)
-      send(step)
-      Visual.copy_selection(window, may_go_on, function(after)
-        if not after or not may_go_on() then return give_up() end
-        if after ~= text then send(back) end
-        on_copied(after)
-      end)
-    end
-    probe(SEL.prev_char, SEL.next_char, function(after)
+    copy_after_step(edit, text, SEL.prev_char, SEL.next_char, function(after)
       if after ~= text then
         local lost, gained = missing_step(text, after), missing_step(after, text)
         local caret = lost == "last" and "end" or gained == "first" and "start" or nil
         return cb((lost or gained) ~= nil, caret)
       end
       -- At the start of the document there is nothing more to select.
-      probe(SEL.next_char, SEL.prev_char, function(after_next)
+      copy_after_step(edit, text, SEL.next_char, SEL.prev_char, function(after_next)
         local lost = missing_step(text, after_next)
         cb(lost ~= nil, lost == "first" and "start" or nil)
       end)
     end)
   end
 
-  -- The copy would hide the last cut from its register.
-  Registers.settle(function()
-    if not may_go_on() then return give_up() end
-    release_clipboard = Registers.hold_clipboard()
-    local previous_path = Utils.tmp_path("clip")
-    Visual.copy_selection(window, may_go_on, function(text)
-      previous = take_file(previous_path)
-      -- Nothing in empty lines can be cut.
-      local has_text = text and text:find("[^\n]")
-      if not has_text or not may_go_on() then return give_up() end
-      local is_one_line = not text:find("\n", 1, true)
-      -- On such a line Home and End go to the wrong end of the selection in GTK, and so to other lines.
-      if not is_one_line and text:find(RIGHT_TO_LEFT) then return give_up() end
-      if is_too_short_to_tell(text) then
-        local may_be_unselected = text:sub(-1) == "\n"
-        if may_be_unselected then return give_up() end
-        if is_one_line then return select_and_cut(text) end
-      end
-      find_caret(text, function(is_selection, caret)
-        if not is_selection or not (is_one_line or caret) then return give_up() end
-        select_and_cut(text, not is_one_line and caret or nil)
-      end)
-    end, { previous_path = previous_path })
+  read_selection(edit, function(text)
+    -- Nothing in empty lines can be cut.
+    local has_text = text and text:find("[^\n]")
+    if not has_text or not may_go_on() then return give_up() end
+    local is_one_line = not text:find("\n", 1, true)
+    -- On such a line Home and End go to the wrong end of the selection in GTK, and so to other lines.
+    if not is_one_line and text:find(RIGHT_TO_LEFT) then return give_up() end
+    if is_too_short_to_tell(text) then
+      local may_be_unselected = text:sub(-1) == "\n"
+      if may_be_unselected then return give_up() end
+      if is_one_line then return select_and_cut(text) end
+    end
+    find_caret(text, function(is_selection, caret)
+      if not is_selection or not (is_one_line or caret) then return give_up() end
+      select_and_cut(text, not is_one_line and caret or nil)
+    end)
+  end)
+end
+
+---Put text on the clipboard. `Clipboard.write` leaves the type to wl-copy, which takes some 20 ms to guess it. The keys
+---are held in that time, and the late copy of a hanging app would be overwritten.
+---@param edit SelectionEdit
+---@param text string
+---@param is_only_if_empty boolean  leave it alone when a text is there
+---@param on_set fun()
+local function write_text(edit, text, is_only_if_empty, on_set)
+  local path = Utils.tmp_path("clip")
+  local file = io.open(path, "w")
+  if not file then return edit.give_up() end
+  file:write(text)
+  file:close()
+  local is_over = false
+  local function finish()
+    if is_over then return end
+    is_over = true
+    on_set()
+  end
+  local guard = is_only_if_empty and HAS_TEXT .. " || " or ""
+  local file_name = Utils.sh_escape(path)
+  local answer = Utils.sh_escape((Callback.register(finish)))
+  Hypr.exec(
+    string.format("%swl-copy --type text/plain <%s; hyprctl eval %s; rm -f %s", guard, file_name, answer, file_name)
+  )
+  hl.timer(finish, { timeout = ANSWER_TIMEOUT_MS, type = "oneshot" })
+end
+
+---Tell a selection from none in an editor that then copies the line of the caret. After one more Shift+arrow, a single
+---character is selected there if nothing was before.
+---@param edit SelectionEdit
+---@param text string  what was copied
+---@param is_selected boolean  known already
+---@param cb fun(is_selection: boolean)
+local function tell_selection(edit, text, is_selected, cb)
+  local function is_steps(part, count) return #part < 100 and #FindChar.caret_steps(part) == count end
+
+  local spans_lines = text:find("\n.") ~= nil
+  -- An empty line and a line break look the same, also after the step.
+  if text == "\n" then return cb(false) end
+  -- Vim takes the character under the cursor when nothing is selected, so on a line of one character both are right.
+  if spans_lines or is_steps(text, 1) or is_selected then return cb(true) end
+  -- There the step back does not always return to the same place, and the paste would take the wrong text.
+  if text:find(RIGHT_TO_LEFT) then return cb(true) end
+
+  copy_after_step(edit, text, SEL.next_char, SEL.prev_char, function(after)
+    if after:find(RIGHT_TO_LEFT) then return edit.give_up() end
+    local is_unmoved = after == text
+    if not is_unmoved and not is_steps(after, 1) then return cb(true) end
+    -- A selection of two characters with the caret at its start has become its last one.
+    local may_be_selection = is_unmoved or is_steps(text, 2) and text:sub(-#after) == after
+    if not may_be_selection then return cb(false) end
+    copy_after_step(edit, text, SEL.prev_char, SEL.next_char, function(before)
+      local has_lost_last = is_unmoved and text:sub(1, #before) == before
+      cb(has_lost_last or not is_steps(before, 1))
+    end)
+  end)
+end
+
+---Paste over the selection and save the text that goes, as `p` does. Not for a terminal, see `Visual.delete_lines`.
+---The paste is one key, so one undo brings the selection back. The text that goes is copied before, and nothing changes
+---if the app hands over only a part of it. If it copies nothing, the text is pasted and nothing is saved.
+---@param kind DeleteKind
+---@param has_moved boolean  the selection was made or changed with keys
+function Visual.paste_over(kind, has_moved)
+  local count = VimCount.get()
+  local source = Registers.get_pending()
+  Registers.clear_pending()
+  local edit = begin_edit()
+  if not edit then return end
+
+  ---@param content string  of the source register
+  ---@param replaced string|nil  the selection, nil when nothing is selected or that is unknown
+  ---@param is_unanswered? boolean  the app has copied nothing, and may still do so if it hangs
+  local function replace(content, replaced, is_unanswered)
+    local is_delete = content == ""
+    if is_delete and not replaced then return edit.give_up() end
+    -- Repeated text and not repeated keys: that is one undo step. And if a late copy is on the clipboard by then, the
+    -- paste puts the selection in place of itself, once, and no text is lost.
+    local on_clipboard = is_delete and replaced or content:rep(count)
+    write_text(edit, on_clipboard, is_unanswered == true, function()
+      if not edit.may_go_on() then return edit.give_up() end
+      edit.send(is_delete and { "", "Delete" } or { "CTRL", "v" })
+      if replaced then Registers.save_replaced(replaced, kind) end
+      if not is_delete then Registers.hold_paste() end
+      -- The mode ends here because the edit is done, not cancelled.
+      running = nil
+      Hypr.normal()
+      edit.release_clipboard()
+    end)
+  end
+
+  read_selection(edit, function(text, result)
+    if not (text or result.is_empty) or not edit.may_go_on() then return edit.give_up() end
+    -- Before the text that goes is saved: the source can be the register that gets it.
+    Registers.read(source, function(content)
+      if not edit.may_go_on() then return edit.give_up() end
+      if not text then return replace(content, nil, true) end
+      -- Most apps put a selection in the primary one. It stays there afterwards, so on its own that proves nothing.
+      local is_selected = has_moved and result.is_primary == true
+      tell_selection(edit, text, is_selected, function(is_selection) replace(content, is_selection and text or nil) end)
+    end)
   end, true)
 end
 
