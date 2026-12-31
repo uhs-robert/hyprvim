@@ -6,7 +6,8 @@
 --   "  unnamed (syncs with system clipboard)
 --   +  system clipboard (explicit opt-in; yank/delete write snapshot file, paste reads it. Pre-vim clipboard or latest + yank)
 --   0  yank register (last register-less yank)
---   1-9 delete history (register-less deletes, newest->1)
+--   1-9 delete history (deletes of whole lines or over a line break, also into another register; newest->1)
+--   -  small delete (last register-less delete within a line)
 --   _  black hole (yank/delete without affecting any register)
 --   /  search register (read-only, mirrors find-state.json)
 
@@ -174,27 +175,24 @@ function Registers.settle(cb)
 end
 
 ---Let an `x` that follows another one at once go ahead, or a motion typed next would act before it. The text of the first
----is then missing from the history, where vim puts no `x` at all. An `x` with a register of its own waits: the unnamed
----register can still need that text, as after `"_x`.
+---is then in no register, as in vim, where `-` and the unnamed register hold only the last `x`. An `x` with a register of
+---its own waits: the unnamed register can still need that text, as after `"_x`.
 function Registers.skip_chars()
   if unsettled and unsettled.is_chars and Registers.get_pending() == DEFAULT_REG then unsettled.abandon() end
 end
 
----Save text to the unnamed register, and to `reg` or else the history.
+---Save text to `reg`, the unnamed register and the history.
 ---@param reg string
 ---@param content string
----@param save_history fun(content: string)
+---@param save_history fun(content: string, reg: string)
 local function save_to_registers(reg, content, save_history)
   if reg == "*" then
     Clipboard.write_primary(content)
   else
     reg_write(reg, content)
   end
-  if reg == DEFAULT_REG then
-    save_history(content)
-  else
-    reg_write(DEFAULT_REG, content)
-  end
+  if reg ~= DEFAULT_REG then reg_write(DEFAULT_REG, content) end
+  save_history(content, reg)
   if reg == "+" then
     -- Persist to pre-vim file so content survives vim exit via restore_pre_vim.
     local f = io.open(Clipboard.pre_vim_path(), "w")
@@ -206,17 +204,35 @@ local function save_to_registers(reg, content, save_history)
 end
 
 ---@param content string
-local function save_yank_history(content) reg_write("0", content) end
+---@param reg string
+local function save_yank_history(content, reg)
+  if reg == DEFAULT_REG then reg_write("0", content) end
+end
+
+--- @class DeleteKind
+--- @field linewise? boolean  the command deletes whole lines. The text does not tell: `dd` cuts a line without its break.
+
+---@param kind DeleteKind
+---@return fun(content: string, reg: string)
+local function delete_history(kind)
+  return function(content, reg)
+    if kind.linewise or content:find("\n", 1, true) then
+      push_numbered(content)
+    elseif reg == DEFAULT_REG then
+      reg_write("-", content)
+    end
+  end
+end
 
 ---Save what the app just cut or copied, see `save_to_registers`.
 ---@param command HyprVimPendingCommand
 ---@param reg string
 ---@param settle_ms integer
----@param history string  the register that shows the newest history entry
----@param save_history fun(content: string)
+---@param history string|nil  the history register that will hold the text, nil while that depends on the text
+---@param save_history fun(content: string, reg: string)
 local function save_later(command, reg, settle_ms, history, save_history)
   local registers = { [reg] = reg ~= "/", [DEFAULT_REG] = true }
-  if reg == DEFAULT_REG then registers[history] = true end
+  if history then registers[history] = true end
 
   settle_later(command, registers, settle_ms, function(done, edit)
     Clipboard.read_async(1, function(content)
@@ -268,7 +284,7 @@ function Registers.handle_yank(mods, key, opts, command)
 
   if reg == "_" then return edit_without_register(command, copy) end
   copy()
-  save_later(command, reg, YANK_SETTLE_MS, "0", save_yank_history)
+  save_later(command, reg, YANK_SETTLE_MS, reg == DEFAULT_REG and "0" or nil, save_yank_history)
 end
 
 ---Yank a motion that covers no text: as in vim, that empties the registers a yank would fill.
@@ -280,16 +296,17 @@ function Registers.yank_nothing()
 end
 
 ---Handle delete: send Ctrl+X, then async-save the clipboard to the pending register.
----Vim semantics: unnamed always fills; register-less deletes also cycle the numbered
----history (1-9). Unlike Vim, small deletes go to the ring too (`-` register would need
----motion info that the clipboard cannot provide).
+---Vim semantics: unnamed always fills. Whole lines and text with a line break also cycle the
+---numbered history (1-9), whatever the register; a smaller register-less delete goes to `-`.
 ---@param return_mode? string submap to switch to with the cut (default `"NORMAL"`)
 ---@param command? HyprVimPendingCommand from `send_burst`, when it made the selection
 ---@param is_chars? boolean for `x` and `X`, see `Registers.skip_chars`
-function Registers.handle_delete(return_mode, command, is_chars)
+---@param kind? DeleteKind
+function Registers.handle_delete(return_mode, command, is_chars, kind)
   if not command then
-    return Hypr.send_burst({}, function(started) Registers.handle_delete(return_mode, started) end)
+    return Hypr.send_burst({}, function(started) Registers.handle_delete(return_mode, started, is_chars, kind) end)
   end
+  kind = kind or {}
   local reg = Registers.get_pending()
   Registers.clear_pending()
   require("hyprvim.whichkey").cancel_pending()
@@ -303,7 +320,7 @@ function Registers.handle_delete(return_mode, command, is_chars)
 
   if reg == "_" then return edit_without_register(command, cut) end
   if not cut() then return end
-  save_later(command, reg, CUT_SETTLE_MS, "1", push_numbered)
+  save_later(command, reg, CUT_SETTLE_MS, kind.linewise and "1" or nil, delete_history(kind))
   unsettled.is_chars = is_chars and reg == DEFAULT_REG
 end
 

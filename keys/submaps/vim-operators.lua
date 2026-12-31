@@ -198,13 +198,17 @@ end
 -- DELETE
 -- ---------------------------------------------------------------------------
 
-local function del(after)
-  return function(command) reg.handle_delete(after, command) end
+---@param after string  submap to switch to with the cut
+---@param kind? DeleteKind
+local function del(after, kind)
+  return function(command) reg.handle_delete(after, command, nil, kind) end
 end
+
+local LINEWISE = { linewise = true }
 
 local function delete_line(command)
   if not Submap.may_edit() then return end
-  del("NORMAL")(command)
+  del("NORMAL", LINEWISE)(command)
   send("", "BackSpace")
   send("", "DOWN")
 end
@@ -228,7 +232,7 @@ Submap.define({
       { "SHIFT + 4", sel1_then(SEL.to_eol, del("NORMAL")), "End of line"   },
       { "SHIFT + 6", sel1_then(SEL.to_bol, del("NORMAL")), "Start of line" },
       { "0",         zero_or(sel1_then(SEL.to_bol, del("NORMAL"))), "Start of line" },
-      { "SHIFT + g", sel1_then(SEL.last_line, del("NORMAL")), "Last line" },
+      { "SHIFT + g", sel1_then(SEL.last_line, del("NORMAL", LINEWISE)), "Last line" },
       { "m",         function() count.clear() vim.marks.set_after("NORMAL") vim.marks.enter_delete() end, "+Delete Mark" },
       { "i",         function() Submap.enter("DELETE-INSIDE") end, "+Inner" },
       { "SHIFT + i", function() Submap.enter("DELETE-INSIDE") end },
@@ -246,7 +250,8 @@ Submap.define({
   end,
 }).setup()
 
-make_sub_submaps("DELETE", del("NORMAL"), del("NORMAL"), del("NORMAL"), del("NORMAL"))
+local delete_lines = del("NORMAL", LINEWISE)
+make_sub_submaps("DELETE", del("NORMAL"), delete_lines, delete_lines, delete_lines)
 
 -- ---------------------------------------------------------------------------
 -- CHANGE
@@ -266,11 +271,11 @@ Submap.define({
       { "e",         word_end_then(del("INSERT")), "End of next word" },
       { "b",         sel_then(SEL.prev_word, del("INSERT")), "Prev word" },
       { "SHIFT + b", sel_then(SEL.prev_word, del("INSERT")) },
-      { "c",         lines_then(del("INSERT")), "Change line" },
+      { "c",         lines_then(del("INSERT", LINEWISE)), "Change line" },
       { "SHIFT + 4", sel1_then(SEL.to_eol, del("INSERT")), "End of line"   },
       { "SHIFT + 6", sel1_then(SEL.to_bol, del("INSERT")), "Start of line" },
       { "0",         zero_or(sel1_then(SEL.to_bol, del("INSERT"))), "Start of line" },
-      { "SHIFT + g", sel1_then(SEL.last_line, del("INSERT")), "Last line" },
+      { "SHIFT + g", sel1_then(SEL.last_line, del("INSERT", LINEWISE)), "Last line" },
       { "i",         function() Submap.enter("CHANGE-INSIDE") end, "+Inner" },
       { "SHIFT + i", function() Submap.enter("CHANGE-INSIDE") end },
       { "a",         function() Submap.enter("CHANGE-AROUND") end, "+Around" },
@@ -287,7 +292,8 @@ Submap.define({
   end,
 }).setup()
 
-make_sub_submaps("CHANGE", del("INSERT"), del("INSERT"), del("INSERT"), del("INSERT"))
+local change_lines = del("INSERT", LINEWISE)
+make_sub_submaps("CHANGE", del("INSERT"), change_lines, change_lines, change_lines)
 
 -- ---------------------------------------------------------------------------
 -- YANK
