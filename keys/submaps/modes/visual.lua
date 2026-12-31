@@ -28,7 +28,7 @@ local function change_sel()    reg.handle_delete("INSERT") end
 local function delete_sel()    reg.handle_delete("NORMAL") end
 local function yank_sel()      reg.handle_yank("CTRL", "c", { collapse = true }) end
 local function yank_bol()      motion.send_sequence(SEL.line_from_end) reg.handle_yank("CTRL", "c", { collapse = true }) end
-local function paste_sel()     reg.handle_paste("CTRL", "v", "NORMAL") end
+local function paste_sel()     reg.handle_paste("CTRL", "v", "NORMAL", count.get(), not Window.is_terminal()) end
 local function sel_bol()       motion.send_raw(VS.H) end
 local function sel_eol()       motion.send_raw(VS.L) end
 local function sel_page_down() motion.send_raw(VS["CTRL + e"]) end
@@ -62,6 +62,32 @@ local delete_lines = delete_lines_or(function()
   normal()
 end)
 
+-- Whether a key other than a digit was typed since `v`. Without one nothing is selected, unless the mouse did it.
+local has_moved = false
+
+---Return a bind row that notes its key as typed.
+---@param row table
+---@return table
+local function noting_move(row)
+  local action = row[2]
+  return {
+    row[1],
+    function()
+      has_moved = true
+      return action()
+    end,
+    row[3],
+    row[4],
+  }
+end
+
+---Paste over the selection and save the text that goes. In a terminal it only pastes.
+local function paste_and_save()
+  wk.close()
+  if Window.is_terminal() then return paste_sel() end
+  VisualEdit.paste_over({}, has_moved)
+end
+
 local footer = common.footer()
 
 -- ---------------------------------------------------------------------------
@@ -71,7 +97,10 @@ local footer = common.footer()
 Submap.define({
   name = "VISUAL",
   sticky = true,
-  on_enter = function() count.clear() end,
+  on_enter = function(ctx)
+    count.clear()
+    has_moved = ctx.from ~= "NORMAL"
+  end,
   escape = function()
     motion.send_sequence(SEL.deselect)
     normal()
@@ -129,8 +158,8 @@ Submap.define({
       { "SHIFT + d", delete_lines,  "Delete lines"                            },
       { "y",         yank_sel,      "Yank"                                    },
       { "SHIFT + y", yank_bol,      "Yank to line start"                      },
-      { "p",         paste_sel,     "Paste",      { repeating = true }        },
-      { "SHIFT + p", paste_sel,     nil,          { repeating = true }        },
+      { "p",         paste_and_save, "Paste"                                  },
+      { "SHIFT + p", paste_sel,     "Paste, keep registers", { repeating = true } },
       -- Normal shortcuts passthrough
       { "CTRL + x", passthrough("x"), nil, { repeating = true } },
       { "CTRL + p", passthrough("v"), nil, { repeating = true } },
@@ -146,6 +175,9 @@ Submap.define({
       { "SHIFT + a", Submap.switch("V-AROUND")            },
       -- stylua: ignore end
     }
+    for i, row in ipairs(rows) do
+      if row[1] ~= "p" then rows[i] = noting_move(row) end
+    end
     for i = 1, 9 do
       table.insert(rows, { tostring(i), function() count.append(tostring(i)) end })
     end
@@ -202,7 +234,7 @@ visual_text_object("V-AROUND", "VISUAL", {
 -- ---------------------------------------------------------------------------
 
 Submap.define({
-  name = VisualEdit.WAIT_MODE,
+  name = reg.WAIT_MODE,
   operator = true,
   escape = "NORMAL",
   -- The edit belongs to the window it was typed in.

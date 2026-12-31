@@ -18,6 +18,7 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - Press `d` to delete selection
 - Press `D` or `X` to delete every line that the selection touches
 - Press `c` to change selection (delete and enter insert)
+- Press `p` to paste over the selection and save the replaced text, or `P` to paste and keep the registers as they are. Both take a count and also work in line-wise visual mode
 - Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `G`, `gn`, and `gi`)
 - Press `ESC` to return to NORMAL mode
 
@@ -34,6 +35,18 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - Keys typed in that time are ignored. That is about 0.08 seconds for text within a line, 0.11 seconds for several lines and 0.14 to 0.18 seconds with `"_`, longer for a hundred lines, right after a long delete such as `60x`, or on a busy machine. `ESC` in that time cancels the delete
 - If several lines are selected and the selection has Hebrew, Arabic or a related script in it, nothing is deleted
 - In a terminal they send other keys, which the program in it handles its own way
+
+`p` over a selection puts the replaced text in `""` and in `"-`, or in `"1` for whole lines and several lines. So a second `p` over a selection pastes what the first one removed. A register named first, as in `"avep`, is only where the text comes from. If it is empty, or `"_`, the selection is deleted, and `p` saves it. One undo takes the paste back. Differences from Vim:
+
+- Keys typed while `p` works are ignored. That is about 0.06 to 0.07 seconds, longer on a busy machine or right after a long delete such as `60x`, and about 0.36 seconds when nothing is selected or the app gives no text, as in a password field. A `p` or `P` typed within 0.2 seconds of the paste waits until that time is over, and keys typed after it are ignored until then. `ESC` before the paste cancels it
+- `vp` without a motion pastes at the cursor and saves nothing, because nothing is selected yet. Vim replaces the character under the cursor. Some editors copy the line then. HyprVim does not save that, except on a line of one character
+- A selected line break without other text is replaced but not saved
+- If the app does not hand over the whole text within 0.3 seconds, nothing changes. If it gives none at all, as in a password field, the text is pasted and nothing is saved, and `p` with an empty register or `"_` changes nothing
+- After the paste the cursor is behind the pasted text. In Vim it is on the last character, or at the start of a pasted line
+- Lines go in as they are in the register. `dd` saves a line without its break, so `V3p` puts three copies on one line, and a line pasted over a word does not get a line of its own
+- `"*p` pastes the selection over itself in most apps, because selected text is what `"*` holds
+- With text on the clipboard that is not HyprVim's own, `ESC` in that time puts back text and images, but copied files only as their paths
+- In a terminal `p` and `P` only send the paste key, so no text is saved
 
 ## ✏️ Insert Mode
 
