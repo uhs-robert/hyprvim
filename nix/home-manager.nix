@@ -20,12 +20,15 @@ in
 
   config = lib.mkIf cfg.enable {
     home.packages =
-      [ pkgs.wl-clipboard ]
+      [
+        pkgs.wl-clipboard
+        # lowPrio so a jq or Lua the user already has in home.packages wins its bin name without a collision.
+        (lib.lowPrio pkgs.jq)
+        (lib.lowPrio pkgs.lua)
+      ]
       ++ lib.optionals cfg.whichKey.enable [
         pkgs.eww
-        pkgs.jq
         pkgs.socat
-        pkgs.lua
       ];
 
     home.file.".config/hypr/lua/plugins/hyprvim".source =

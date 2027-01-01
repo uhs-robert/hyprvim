@@ -94,7 +94,7 @@ If you'd like an extra config added, raise a feature request or put one together
 | `eww` _(optional)_                             | Widget system for the which-key HUD (`frontend = "eww"`)        |
 | `quickshell` _(optional)_                      | Which-key HUD and prompt renderer (`frontend = "quickshell"`)   |
 | `jq` _(optional)_                              | Required by the which-key HUD, `gh` and manual-install updater  |
-| `lua` _(optional)_                             | Required by the which-key HUD and `gh`                          |
+| `lua` _(optional)_                             | Required by the which-key HUD and `gh`; 5.2 or later, or LuaJIT |
 | `socat` _(optional)_                           | Required by the which-key HUD daemon                            |
 | C compiler, `pkg-config`, `flock` _(optional)_ | Build and run the helper for `auto_insert` on git installs      |
 
@@ -180,7 +180,7 @@ require("lua/plugins/hyprvim").setup({
 })
 ```
 
-When `whichKey.enable = true`, the module also installs the dependencies required by the WhichKey HUD.
+The module always installs `jq` and `lua` for the `gh` key list, and `wl-clipboard` for clipboard access. When `whichKey.enable = true`, it also installs `eww` and `socat` for the WhichKey HUD.
 
 ### Manual Install
 
