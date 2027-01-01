@@ -32,12 +32,14 @@ local function clear_first_motion() os.remove(flag_path()) end
 local has_gone_down, has_gone_up = false, false
 -- Whether the fixed end of the selection is at the end of its row.
 local is_anchored_at_end = false
+-- The `gg` or `G` that came last in this selection.
+local last_edge = nil ---@type "gg"|"G"|nil
 
 ---A new selection begins, in VISUAL or V-LINE. Called when one begins and not when one ends: on key-up, after I and A
 ---have left the mode, they must work out the same keys again, or the app would never see those released.
 ---@param at_row_end? boolean  whether its fixed end is at the end of the row
 function VLineMotion.begin_selection(at_row_end)
-  has_gone_down, has_gone_up, is_anchored_at_end = false, false, at_row_end == true
+  has_gone_down, has_gone_up, is_anchored_at_end, last_edge = false, false, at_row_end == true, nil
 end
 
 ---A motion that can take the caret to a later row was sent. A file explorer's text field has one row only.
@@ -49,7 +51,11 @@ function VLineMotion.note_up() has_gone_up = has_gone_up or not Submap.is_in_exp
 ---The caret was sent to an edge of the document.
 ---@param key "gg"|"G"
 function VLineMotion.note_document_edge(key)
-  has_gone_down, has_gone_up = false, false
+  -- A repeat can be the key-up of a key that another motion has overtaken, so what was noted since stays.
+  if key ~= last_edge then
+    has_gone_down, has_gone_up = false, false
+  end
+  last_edge = key
   if key == "G" then
     VLineMotion.note_down()
   else
