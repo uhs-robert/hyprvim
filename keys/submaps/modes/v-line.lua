@@ -57,6 +57,27 @@ local function to_document_edge(extend)
   end
 end
 
+---Return an action that lets go of the selection and enters INSERT.
+---@param keys_of fun(): Shortcut[]
+---@return fun()
+local function insert_at(keys_of)
+  return function()
+    lm.reset()
+    lm.insert_after(keys_of())
+  end
+end
+
+---Return an action that extends the selection by a page.
+---@param key "CTRL + e"|"CTRL + y"
+---@param note fun()
+---@return fun()
+local function page(key, note)
+  return function()
+    note()
+    motion.send_raw(VS[key])
+  end
+end
+
 local function surround_lines()
   lm.reset()
   vim.surround.ask_for_lines()
@@ -112,12 +133,15 @@ Submap.define({
       { "k",                    by_count(lm.up),             "Up",             { repeating = true } },
       { "SHIFT + BRACKETLEFT",  by_count(lm.paragraph_up),   "Prev paragraph" },
       { "SHIFT + BRACKETRIGHT", by_count(lm.paragraph_down), "Next paragraph" },
-      { "CTRL + e",             function() motion.send_raw(VS["CTRL + e"]) end, "Page down", { repeating = true } },
-      { "CTRL + y",             function() motion.send_raw(VS["CTRL + y"]) end, "Page up",   { repeating = true } },
+      { "CTRL + e",             page("CTRL + e", lm.note_down), "Page down", { repeating = true } },
+      { "CTRL + y",             page("CTRL + y", lm.note_up),   "Page up",   { repeating = true } },
       { "SHIFT + g",            to_document_edge(lm.goto_end), "Last line" },
       -- Undo
       { "u",       function() motion.send("u") end,          "Undo", { repeating = true } },
       { "CTRL + r", function() motion.send("CTRL + r") end,  "Redo", { repeating = true } },
+      -- Insert
+      { "SHIFT + i", insert_at(lm.keys_to_first_row), "Insert at start of line" },
+      { "SHIFT + a", insert_at(lm.keys_to_last_row),  "Insert at end of line" },
       -- Change / delete / yank / paste
       { "c",         function() lm.reset() cut_lines("INSERT") end, "Change" },
       { "SHIFT + x", function() wk.close() lm.reset() cut_lines("NORMAL") end, "Delete lines", { repeating = true } },

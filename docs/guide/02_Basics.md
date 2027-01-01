@@ -98,7 +98,7 @@ Differences from vim:
 - `5gg` and `5G`, in NORMAL and VISUAL, put the cursor at the start of row 5, where Vim goes to the first non-blank. They and `5ge` count at most 1000, also with a higher [`max_count`](01_Configuration.md#configuration). A terminal ignores the count on `gg` and `G`. In a text field of a file explorer, which has one line, they go to its start
 - In VISUAL, a count past the end, such as `v50gg` in a short text, stops at the end of the last row
 - In a one-line field such as an address bar, `5G` can pick a suggestion or move to another field, as `5j` can
-- `ge` from the start of a word goes one word too far, with or without a count
+- `ge` from the start of a word or from a space goes one word too far. Over one-letter words every step of a count does, so `5ge` can go about ten words ([#86](https://github.com/uhs-robert/hyprvim/issues/86))
 - On a busy machine, a key typed right behind a counted `gg`, `G` or `ge`, within about 30 ms, can act before it, as with a counted `j`
 - `d$`, also with `c` and `y`, ignores a count
 - A count before `gg` or `G` after `d`, `c` or `y`, as in `d5G` or `5dgg`, or in line-wise visual mode, cancels the command. Nothing is edited, and the selection of line-wise visual mode stays as it is

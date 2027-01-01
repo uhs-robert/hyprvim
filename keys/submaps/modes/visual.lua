@@ -4,6 +4,7 @@
 local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local vim = require("hyprvim.vim") ---@class Vim
 local motion = vim.motion
+local lm = vim.line_motion
 local count = vim.count
 local reg = vim.registers
 local wk = require("hyprvim.whichkey") ---@class WhichKey
@@ -89,12 +90,45 @@ local function noting_move(row)
   }
 end
 
+---Return an action for a motion that can take the caret to a later row.
+---@param action fun()
+---@return fun()
+local function down(action)
+  return function()
+    lm.note_down()
+    return action()
+  end
+end
+
+---Return an action for a motion that can take the caret to an earlier row.
+---@param action fun()
+---@return fun()
+local function up(action)
+  return function()
+    lm.note_up()
+    return action()
+  end
+end
+
+---`I`: insert at the start of the first selected row.
+local function insert_at_start()
+  -- The mouse can have selected something before `v`. Left goes to its start, and Right back when nothing was selected.
+  if not has_moved then return lm.insert_after({ { "", "LEFT" }, { "", "RIGHT" }, { "", "HOME" } }) end
+  lm.insert_after(lm.keys_to_first_row())
+end
+
+---`A`: insert behind the selection.
+local function append_at_end() lm.insert_after({ { "", "RIGHT" } }) end
+
 ---Paste over the selection and save the text that goes. In a terminal it only pastes.
 local function paste_and_save()
   wk.close()
   if Window.is_terminal() then return paste_sel() end
   VisualEdit.paste_over({}, has_moved)
 end
+
+-- Modes that VISUAL comes back from with the selection it had.
+local KEEPS_SELECTION = { ["G-VISUAL"] = true, ["V-INSIDE"] = true, ["V-AROUND"] = true, ["V-LINE"] = true }
 
 local footer = common.footer()
 
@@ -108,6 +142,7 @@ Submap.define({
   on_enter = function(ctx)
     count.clear()
     has_moved = ctx.from ~= "NORMAL"
+    if not KEEPS_SELECTION[ctx.from] then lm.begin_selection() end
   end,
   escape = function()
     motion.send_sequence(SEL.deselect)
@@ -130,31 +165,31 @@ Submap.define({
       { LEADER .. " + n", vim.editor.open_from_submap(),                  "Edit in Vim (Normal)" },
       { LEADER .. " + i", vim.editor.open_from_submap({ insert = true }), "Edit in Vim (Insert)" },
       -- Char motions
-      { "h",         va("h"), "Left",          { repeating = true } },
-      { "j",         va("j"), "Down",          { repeating = true } },
-      { "k",         va("k"), "Up",            { repeating = true } },
-      { "l",         va("l"), "Right",         { repeating = true } },
-      { "SHIFT + h", va("H"), "Start of line", { repeating = true } },
-      { "SHIFT + j", va("J"), "Down a paragraph", { repeating = true } },
-      { "SHIFT + k", va("K"), "Up a paragraph",   { repeating = true } },
-      { "SHIFT + l", va("L"), "End of line",   { repeating = true } },
+      { "h",           up(va("h")),    "Left",              { repeating = true } },
+      { "j",           down(va("j")),  "Down",              { repeating = true } },
+      { "k",           up(va("k")),    "Up",                { repeating = true } },
+      { "l",           down(va("l")),  "Right",             { repeating = true } },
+      { "SHIFT + h",   va("H"),        "Start of line",     { repeating = true } },
+      { "SHIFT + j",   down(va("J")),  "Down a paragraph",  { repeating = true } },
+      { "SHIFT + k",   up(va("K")),    "Up a paragraph",    { repeating = true } },
+      { "SHIFT + l",   va("L"),        "End of line",       { repeating = true } },
       -- Word
-      { "b",         va("b"), "Prev word",     { repeating = true } },
-      { "e",         va("e"), "Next end word", { repeating = true } },
-      { "w",         va("w"), "Next word",     { repeating = true } },
-      { "SHIFT + b", va("B"), "Prev WORD", { repeating = true } },
-      { "SHIFT + e", va("E"), "Next end of WORD", { repeating = true } },
-      { "SHIFT + w", va("W"), "Next WORD", { repeating = true } },
+      { "b",           up(va("b")),    "Prev word",         { repeating = true } },
+      { "e",           down(va("e")),  "Next end word",     { repeating = true } },
+      { "w",           down(va("w")),  "Next word",         { repeating = true } },
+      { "SHIFT + b",   up(va("B")),    "Prev WORD",         { repeating = true } },
+      { "SHIFT + e",   down(va("E")),  "Next end of WORD",  { repeating = true } },
+      { "SHIFT + w",   down(va("W")),  "Next WORD",         { repeating = true } },
       -- Paragraph
-      { "SHIFT + BRACKETLEFT",  va_seq({ { "SHIFT", "HOME" }, { "CTRL SHIFT", "UP" } }),   "Paragraph start", { repeating = true } },
-      { "SHIFT + BRACKETRIGHT", va_seq({ { "SHIFT", "END" },  { "CTRL SHIFT", "DOWN" } }), "Paragraph end",   { repeating = true } },
+      { "SHIFT + BRACKETLEFT",  up(va_seq({ { "SHIFT", "HOME" }, { "CTRL SHIFT", "UP" } })),     "Paragraph start", { repeating = true } },
+      { "SHIFT + BRACKETRIGHT", down(va_seq({ { "SHIFT", "END" },  { "CTRL SHIFT", "DOWN" } })), "Paragraph end",   { repeating = true } },
       -- Line / page
-      { "SHIFT + MINUS", sel_bol,       "Start of line", { repeating = true } },
-      { "SHIFT + 4",     sel_eol,       "End of line",   { repeating = true } },
-      { "CTRL + e",      sel_page_down, "Page down",     { repeating = true } },
-      { "CTRL + y",      sel_page_up,   "Page up",       { repeating = true } },
+      { "SHIFT + MINUS", sel_bol,              "Start of line", { repeating = true } },
+      { "SHIFT + 4",     sel_eol,              "End of line",   { repeating = true } },
+      { "CTRL + e",      down(sel_page_down),  "Page down",     { repeating = true } },
+      { "CTRL + y",      up(sel_page_up),      "Page up",       { repeating = true } },
       -- No repeat: after a counted `G`, the held key would go on to the end of the document.
-      { "SHIFT + g",     sel_last_line, "Last line" },
+      { "SHIFT + g",     sel_last_line,        "Last line" },
       -- Undo
       { "u",        vm("u"),        "Undo", { repeating = true } },
       { "SHIFT + u", vm("u"),       "Undo", { repeating = true } },
@@ -180,13 +215,14 @@ Submap.define({
       { "CTRL + s", fmt("s"),         "Save",      { repeating = true } },
       -- Sub-submaps
       { "i",         Submap.switch("V-INSIDE"), "+Inner"  },
-      { "SHIFT + i", Submap.switch("V-INSIDE"), "+Inner" },
       { "a",         Submap.switch("V-AROUND"), "+Around" },
-      { "SHIFT + a", Submap.switch("V-AROUND"), "+Around" },
+      { "SHIFT + i", insert_at_start, "Insert at start of line" },
+      { "SHIFT + a", append_at_end,   "Insert after selection" },
       -- stylua: ignore end
     }
+    local asks_if_moved = { p = true, ["SHIFT + i"] = true }
     for i, row in ipairs(rows) do
-      if row[1] ~= "p" then rows[i] = noting_move(row) end
+      if not asks_if_moved[row[1]] then rows[i] = noting_move(row) end
     end
     for i = 1, 9 do
       table.insert(rows, { tostring(i), function() count.append(tostring(i)) end })
@@ -212,6 +248,9 @@ local function visual_text_object(name, parent_name, objects)
     local key, seq, label, ext = obj[1], obj[2], obj[3], obj[4]
     local act = function()
       local n = count.get()
+      -- The object begins a selection of its own, forward.
+      lm.begin_selection()
+      lm.note_down()
       motion.send_sequence(seq)
       if ext and n > 1 then motion.send_raw(ext, n - 1) end
       parent()
