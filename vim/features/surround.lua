@@ -205,7 +205,7 @@ local function prompt_for_tag(request, selected)
   Hypr.suspend_vim()
   -- No mode is on until the popup has the focus, and keys typed in that time reach the app. The other prompts wait as long.
   hl.timer(function()
-    Prompt.async("<", { wm_class = "hyprvim-surround" }, function(input)
+    Prompt.async("<", { wm_class = "hyprvim-surround", submit_char = ">" }, function(input)
       once_focused(request, function()
         local delimiters = input and Surround.tag_delimiters(input)
         if not delimiters then return give_up(request) end
