@@ -24,7 +24,7 @@ local sq = Utils.sh_escape
 --- Runtime configuration populated by CLI argument parsing.
 --- @class Cfg
 --- @field copy_sel boolean Pre-fill the scratch file with the current selection
---- @field from string|nil File whose text pre-fills the scratch file; it is removed
+--- @field from string|nil File from HyprVim whose text pre-fills the scratch file, which then replaces it
 --- @field window string|nil Selector of the window that gets the text back
 --- @field insert_mode boolean Open the editor in INSERT mode at end-of-content
 --- @field in_terminal boolean Active window is a terminal (uses Ctrl+Shift+C to copy)
@@ -99,7 +99,6 @@ local function show_help()
   print_br("Editor: " .. cfg.editor .. " (set via $EDITOR, defaults to nvim)")
   print_br("-e, --ext <ext>\n  Set file extension for the scratch file (e.g. --ext md).")
   print_br("-s, --copy-selected\n  Copy the currently selected text and start editing it.")
-  print_br("-f, --from <file>\n  Start with the text of the file, and remove the file.")
   print_br("-i, --insert-mode\n  Start the editor in INSERT mode at end-of-content.")
   print_br("-t, --term <terminal>\n  Terminal emulator to use (uses $TERMINAL if not specified).")
   print_br("-E, --editor <editor>\n  Editor to launch (vim or nvim).")
@@ -120,10 +119,15 @@ local function parse_args()
       cfg.insert_mode = true
     elseif a == "--terminal" or a == "-T" then
       cfg.in_terminal = true
-    elseif a == "--from" or a == "-f" then
+    -- `--from` and `--window` are how HyprVim hands over, not for use by hand: `--from` removes its file.
+    elseif a == "--from" then
       i = i + 1
       if not arg[i] then die(a .. " requires a value") end
       cfg.from = arg[i]
+    elseif a == "--window" then
+      i = i + 1
+      if not arg[i] then die(a .. " requires a value") end
+      cfg.window = arg[i]
     elseif a == "--ext" or a == "-e" then
       i = i + 1
       if not arg[i] or arg[i]:sub(1, 1) == "-" then die(a .. " requires a value") end
@@ -197,8 +201,8 @@ end
 --- Save the clipboard to a file, as bytes, so that an image stays one.
 --- @return fun() restore  puts it back, or empties the clipboard if there was nothing on it
 local function save_clipboard()
-  run("mkdir -p " .. sq(cfg.tmpdir))
-  local path = cfg.tmpdir .. "/clipboard-" .. os.time()
+  -- In the runtime directory: the clipboard can hold a password.
+  local path = Utils.tmp_path("clip")
   -- Without a type, wl-paste takes the text of an image that a browser has copied.
   local image = pread("wl-paste --list-types"):match("image/[%w.+-]+")
   local type_flag = image and ("--type " .. sq(image)) or ""
@@ -229,29 +233,18 @@ local function copy_selected(tmpfile)
   restore_clipboard()
 end
 
---- Pre-fill `tmpfile` with the text of the --from file.
---- @param text string|nil
+--- Move the text of the --from file to `tmpfile`. The file goes only once the text is whole in its new place.
 --- @param tmpfile string
-local function write_scratch(text, tmpfile)
-  if not text then return end
+local function move_from_file(tmpfile)
+  if not cfg.from then return end
+  local source = io.open(cfg.from, "r")
+  if not source then die("Could not read " .. cfg.from) end
+  ---@cast source file*
+  local text = source:read("*a")
+  source:close()
   local f = io.open(tmpfile, "w")
-  if not f then die("Could not write tmpfile: " .. tmpfile) end
-  ---@cast f file*
-  f:write(text)
-  f:close()
-end
-
---- Read and remove the file given with --from.
---- @return string|nil
-local function take_from_file()
-  if not cfg.from then return nil end
-  local f = io.open(cfg.from, "r")
-  if not f then die("Could not read " .. cfg.from) end
-  ---@cast f file*
-  local text = f:read("*a")
-  f:close()
+  if not (f and f:write(text) and f:close()) then die("Could not write tmpfile: " .. tmpfile) end
   os.remove(cfg.from)
-  return text
 end
 
 --- Build the terminal launch prefix for the configured terminal.
@@ -330,15 +323,13 @@ end
 --- Entry point: parse args, validate environment, open editor, paste result.
 local function main()
   parse_args()
-  -- Before anything can end the script and leave the file behind.
-  local from_text = take_from_file()
   kill_existing()
   check_deps()
-  cfg.window = active_window()
+  cfg.window = cfg.window or active_window()
 
   local tmpfile = create_tmpfile()
 
-  write_scratch(from_text, tmpfile)
+  move_from_file(tmpfile)
   if cfg.copy_sel then copy_selected(tmpfile) end
 
   local mtime_before = get_mtime(tmpfile)

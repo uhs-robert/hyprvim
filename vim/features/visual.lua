@@ -201,20 +201,26 @@ end
 
 ---Hold the keys for an edit.
 ---@param has_selection boolean
+---@param without_mode? boolean  for an edit asked for with no mode on: it holds no keys and enters no mode, which the app
+---can refuse. Only the focus is checked then, and giving up leaves the selection
 ---@return SelectionEdit|nil  nil when no window has the focus
-function Visual.begin_edit(has_selection)
+function Visual.begin_edit(has_selection, without_mode)
   local active = hl.get_active_window()
   if not active then return end
   ---@type SelectionEdit
   local edit = { address = active.address, window = "address:" .. active.address, has_selection = has_selection }
-  Submap.enter(WAIT_MODE)
-  running = edit
+  if not without_mode then
+    Submap.enter(WAIT_MODE)
+    running = edit
+  end
 
   function edit.may_go_on()
+    local focused = hl.get_active_window()
+    local has_focus = focused ~= nil and focused.address == edit.address
+    if without_mode then return has_focus end
     -- A bind of the user's own can switch the submap without a hook of ours.
     local is_live = running == edit and Submap.active() == WAIT_MODE
-    local focused = hl.get_active_window()
-    return is_live and focused ~= nil and focused.address == edit.address and Submap.may_edit()
+    return is_live and has_focus and Submap.may_edit()
   end
 
   function edit.give_up()
@@ -388,9 +394,10 @@ end
 
 ---Read the selection for work outside this window, and leave the clipboard as it was. Not for a terminal, see
 ---`Visual.delete_lines`. Nothing happens if the app hands over only a part of the text.
+---@param without_mode boolean  see `Visual.begin_edit`
 ---@param cb fun(selected: string|nil)  nil when nothing is selected, or the app gives no text
-function Visual.take_selection(cb)
-  local edit = Visual.begin_edit(true)
+function Visual.take_selection(without_mode, cb)
+  local edit = Visual.begin_edit(true, without_mode)
   if not edit then return end
 
   ---@param selected string|nil
@@ -398,7 +405,7 @@ function Visual.take_selection(cb)
     local function done()
       if not edit.may_go_on() then return edit.give_up() end
       -- The caller leaves the mode, which must not let go of the text that it is going to replace.
-      running = nil
+      if running == edit then running = nil end
       edit.release_clipboard()
       cb(selected)
     end
