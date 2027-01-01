@@ -64,4 +64,4 @@ This file is intentionally minimal, just keybinds and no scripting.
 
 ## See Also
 
-A more complete, maintained, and up-to-date version of this config lives in [uhs-robert/dotfiles](https://github.com/uhs-robert/dotfiles/blob/main/system/etc/keyd/default.conf). Note it includes personal tweaks not relevant to all users.
+A more complete, maintained, and up-to-date version of this config lives in [uhs-robert/dotfiles](https://github.com/uhs-robert/oasis-dots/blob/main/system/etc/keyd/default.conf). Note it includes personal tweaks not relevant to all users.

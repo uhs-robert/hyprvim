@@ -2,7 +2,7 @@
 
 Standalone Lua keybind files for vim-style Hyprland control.
 
-For a more complete setup, see [uhs-robert/dotfiles](https://github.com/uhs-robert/dotfiles) under `home/hypr/.config/hypr/`.
+For a more complete setup, see [uhs-robert/dotfiles](https://github.com/uhs-robert/oasis-dots) under `home/hypr/.config/hypr/`.
 
 ## Installation
 
