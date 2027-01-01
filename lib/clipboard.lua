@@ -93,25 +93,25 @@ end
 ---@param text string
 function Clipboard.write_primary(text) write_selection("--primary ", text) end
 
----Ask whether the clipboard holds exactly this text. An app that does not hand it over in time counts as no.
+---Ask whether the clipboard holds exactly this text.
 ---@param text string
----@param cb fun(is_same: boolean)
+---@param cb fun(is_same: boolean|nil)  nil when that is unknown, as when the text does not come in time
 function Clipboard.holds(text, cb)
   local path = Utils.tmp_path("clip")
   local file = io.open(path, "w")
-  if not file then return cb(false) end
+  if not file then return cb(nil) end
   file:write(text)
   file:close()
   local expected, held = Utils.sh_escape(path), Utils.sh_escape(path .. "-held")
   -- Not a pipe into `cmp`, which would hide that the time limit has stopped wl-paste.
-  local command = ("timeout 0.3 wl-paste --type text --no-newline 2>/dev/null >%s && cmp -s %s %s && answer=true; rm -f %s %s"):format(
+  local command = ("timeout 0.3 wl-paste --type text --no-newline 2>/dev/null >%s; [ $? -eq 124 ] || { cmp -s %s %s && answer=true || answer=false; }; rm -f %s %s"):format(
     held,
     held,
     expected,
     held,
     expected
   )
-  run_then(command, function(is_same) cb(is_same == true) end)
+  run_then(command, cb)
 end
 
 -- Bumped to void a save that is still waiting for wl-paste.

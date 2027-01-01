@@ -437,7 +437,8 @@ local PASTE_MS = 100
 ---@param done fun()
 local function put_back(previous, pasted, done)
   Clipboard.holds(pasted, function(is_unchanged)
-    if not is_unchanged then return done() end
+    -- On a busy machine the answer can be missing. Then it is most likely still the text of this edit.
+    if is_unchanged == false then return done() end
     Clipboard.write(previous, nil, done)
   end)
 end
@@ -507,11 +508,9 @@ local function replace_selection(edit, replacement, extra_ms)
     end
     Clipboard.write(on_clipboard, unless, function()
       Clipboard.holds(on_clipboard, function(is_ready)
-        if not is_ready then
-          -- Another program has just copied something. It would take the place of the selection, and it stays.
-          edit.previous = nil
-          return edit.give_up()
-        end
+        -- Another program has just copied something. It would take the place of the selection, and it stays.
+        if is_ready == false then edit.previous = nil end
+        if not is_ready then return edit.give_up() end
         paste(text, selected, shrinking_keys)
       end)
     end, true)
