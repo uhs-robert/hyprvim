@@ -41,6 +41,22 @@ local function paste_and_save()
   VisualEdit.paste_over({ linewise = true }, true)
 end
 
+---Return an action for `gg` and `G`. With a count they would mean line N, which can be above or below the selection,
+---so the count cancels the command.
+---@param extend fun()
+---@return fun()
+local function to_document_edge(extend)
+  return function()
+    if count.peek() == "" then
+      extend()
+    else
+      count.clear()
+      reg.clear_pending()
+    end
+    vline()
+  end
+end
+
 local function surround_lines()
   lm.reset()
   vim.surround.ask_for_lines()
@@ -98,7 +114,7 @@ Submap.define({
       { "SHIFT + BRACKETRIGHT", by_count(lm.paragraph_down), "Next paragraph" },
       { "CTRL + e",             function() motion.send_raw(VS["CTRL + e"]) end, "Page down", { repeating = true } },
       { "CTRL + y",             function() motion.send_raw(VS["CTRL + y"]) end, "Page up",   { repeating = true } },
-      { "SHIFT + g",            function() lm.goto_end() vline() end, "Last line", { repeating = true } },
+      { "SHIFT + g",            to_document_edge(lm.goto_end), "Last line" },
       -- Undo
       { "u",       function() motion.send("u") end,          "Undo", { repeating = true } },
       { "CTRL + r", function() motion.send("CTRL + r") end,  "Redo", { repeating = true } },
@@ -140,14 +156,18 @@ Submap.define({
 
 Submap.define({
   name = "G-VLINE",
-  escape = "NORMAL",
+  escape = function()
+    count.clear()
+    reg.clear_pending()
+    vline()
+  end,
   back = "previous",
   catchall = "stay",
   binds = function()
     local rows = {
     -- stylua: ignore start
-    { "g",         function() lm.goto_start() vline() end, "First line" },
-    { "SHIFT + g", function() lm.goto_end()   vline() end, "Last line"  },
+    { "g",         to_document_edge(lm.goto_start), "First line" },
+    { "SHIFT + g", to_document_edge(lm.goto_end),   "Last line"  },
     { "s",         surround_lines, "Surround" },
     { "n",         vim.editor.open_from_submap(),                  "Edit in Vim (Normal)" },
     { "i",         vim.editor.open_from_submap({ insert = true }), "Edit in Vim (Insert)" },

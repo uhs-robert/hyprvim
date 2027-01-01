@@ -41,9 +41,15 @@ local function sel1_then(sel, action)
   end
 end
 
--- Send a fixed selection sequence, then act.
-local function seq_then(seq, action)
-  return function() Hypr.send_burst(seq, action) end
+-- `gg` and `G`. With a count they would mean line N, which can be above or below the cursor, so the count cancels the
+-- command.
+local function to_document_edge(sel, action)
+  return function()
+    if count.peek() == "" and not count.has_operator_count() then return Hypr.send_burst({ sel }, action) end
+    count.clear()
+    reg.clear_pending()
+    Submap.enter("NORMAL")
+  end
 end
 
 -- Keys that select [count] lines from the cursor's line down.
@@ -178,8 +184,8 @@ local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
     binds = function()
       local rows = {
         -- stylua: ignore start
-        { "g",         seq_then({ SEL.first_line }, on_first), "First line" },
-        { "SHIFT + g", seq_then({ SEL.last_line }, on_last),  "Last line"  },
+        { "g",         to_document_edge(SEL.first_line, on_first), "First line" },
+        { "SHIFT + g", to_document_edge(SEL.last_line, on_last),   "Last line"  },
         -- stylua: ignore end
       }
       for _, row in ipairs(footer) do
@@ -228,13 +234,13 @@ Submap.define({
       { "SHIFT + 4", sel1_then(SEL.to_eol, del("NORMAL")), "End of line"   },
       { "SHIFT + 6", sel1_then(SEL.to_bol, del("NORMAL")), "Start of line" },
       { "0",         zero_or(sel1_then(SEL.to_bol, del("NORMAL"))), "Start of line" },
-      { "SHIFT + g", sel1_then(SEL.last_line, del("NORMAL", LINEWISE)), "Last line" },
+      { "SHIFT + g", to_document_edge(SEL.last_line, del("NORMAL", LINEWISE)), "Last line" },
       { "m",         function() count.clear() vim.marks.set_after("NORMAL") vim.marks.enter_delete() end, "+Delete Mark" },
       { "i",         function() Submap.enter("DELETE-INSIDE") end, "+Inner" },
       { "SHIFT + i", function() Submap.enter("DELETE-INSIDE") end },
       { "a",         function() Submap.enter("DELETE-AROUND") end, "+Around" },
       { "SHIFT + a", function() Submap.enter("DELETE-AROUND") end },
-      { "g",         function() count.clear() Submap.enter("DELETE-GOTO") end, "+Go" },
+      { "g",         function() Submap.enter("DELETE-GOTO") end, "+Go" },
       -- stylua: ignore end
     }
     add_find_rows(rows, { key = "d", return_mode = "NORMAL", apply = del("NORMAL") })
@@ -265,18 +271,19 @@ Submap.define({
       { "w",         sel_then(SEL.next_word, del("INSERT")), "Next word" },
       { "SHIFT + w", word_end_then(del("INSERT")) },
       { "e",         word_end_then(del("INSERT")), "End of next word" },
+      { "SHIFT + e", word_end_then(del("INSERT")) },
       { "b",         sel_then(SEL.prev_word, del("INSERT")), "Prev word" },
       { "SHIFT + b", sel_then(SEL.prev_word, del("INSERT")) },
       { "c",         lines_then(del("INSERT", LINEWISE)), "Change line" },
       { "SHIFT + 4", sel1_then(SEL.to_eol, del("INSERT")), "End of line"   },
       { "SHIFT + 6", sel1_then(SEL.to_bol, del("INSERT")), "Start of line" },
       { "0",         zero_or(sel1_then(SEL.to_bol, del("INSERT"))), "Start of line" },
-      { "SHIFT + g", sel1_then(SEL.last_line, del("INSERT", LINEWISE)), "Last line" },
+      { "SHIFT + g", to_document_edge(SEL.last_line, del("INSERT", LINEWISE)), "Last line" },
       { "i",         function() Submap.enter("CHANGE-INSIDE") end, "+Inner" },
       { "SHIFT + i", function() Submap.enter("CHANGE-INSIDE") end },
       { "a",         function() Submap.enter("CHANGE-AROUND") end, "+Around" },
       { "SHIFT + a", function() Submap.enter("CHANGE-AROUND") end },
-      { "g",         function() count.clear() Submap.enter("CHANGE-GOTO") end, "+Go" },
+      { "g",         function() Submap.enter("CHANGE-GOTO") end, "+Go" },
       -- stylua: ignore end
     }
     add_find_rows(rows, { key = "c", return_mode = "INSERT", apply = del("INSERT") })
@@ -330,12 +337,12 @@ Submap.define({
       { "SHIFT + 4", sel1_then(SEL.to_eol, yank("NORMAL")), "End of line"   },
       { "0",         zero_or(sel1_then(SEL.to_bol, yank("NORMAL"))), "Start of line" },
       { "SHIFT + 6", sel1_then(SEL.to_bol, yank("NORMAL")), "Start of line" },
-      { "SHIFT + g", sel1_then(SEL.last_line, yank("NORMAL")), "Last line" },
+      { "SHIFT + g", to_document_edge(SEL.last_line, yank("NORMAL")), "Last line" },
       { "i",         function() Submap.enter("YANK-INSIDE") end, "+Inner" },
       { "SHIFT + i", function() Submap.enter("YANK-INSIDE") end },
       { "a",         function() Submap.enter("YANK-AROUND") end, "+Around" },
       { "SHIFT + a", function() Submap.enter("YANK-AROUND") end },
-      { "g",         function() count.clear() Submap.enter("YANK-GOTO") end, "+Go" },
+      { "g",         function() Submap.enter("YANK-GOTO") end, "+Go" },
       { "s",         function() Submap.enter("SURROUND") end, "+Surround" },
       -- stylua: ignore end
     }
