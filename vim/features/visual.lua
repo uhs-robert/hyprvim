@@ -130,7 +130,7 @@ local function is_too_short_to_tell(text)
 end
 
 -- UTF-8 lead bytes of Hebrew, Arabic and other scripts written from right to left.
-local RIGHT_TO_LEFT = "[\xD6-\xDF]"
+Visual.RIGHT_TO_LEFT = "[\xD6-\xDF]"
 
 ---@param longer  string
 ---@param shorter string
@@ -347,7 +347,7 @@ function Visual.delete_lines()
     if not has_text or not may_go_on() then return give_up() end
     local is_one_line = not text:find("\n", 1, true)
     -- On such a line Home and End go to the wrong end of the selection in GTK, and so to other lines.
-    if not is_one_line and text:find(RIGHT_TO_LEFT) then return give_up() end
+    if not is_one_line and text:find(Visual.RIGHT_TO_LEFT) then return give_up() end
     if is_too_short_to_tell(text) then
       local may_be_unselected = text:sub(-1) == "\n"
       if may_be_unselected then return give_up() end
@@ -376,10 +376,10 @@ local function tell_selection(edit, text, has_moved, is_primary, cb)
   -- Vim takes the character under the cursor when nothing is selected, so on a line of one character both are right.
   if spans_lines or is_steps(text, 1) or (has_moved and is_primary) then return cb(true) end
   -- There the step back does not always return to the same place, and the paste would take the wrong text.
-  if text:find(RIGHT_TO_LEFT) then return cb(has_moved or is_primary) end
+  if text:find(Visual.RIGHT_TO_LEFT) then return cb(has_moved or is_primary) end
 
   copy_after_step(edit, text, SEL.next_char, SEL.prev_char, function(after)
-    if after:find(RIGHT_TO_LEFT) then return edit.give_up() end
+    if after:find(Visual.RIGHT_TO_LEFT) then return edit.give_up() end
     local is_unmoved = after == text
     if not is_unmoved and not is_steps(after, 1) then return cb(true) end
     -- A selection of two characters with the caret at its start has become its last one.
