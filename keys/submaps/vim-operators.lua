@@ -392,6 +392,8 @@ Submap.define({
       -- stylua: ignore end
     }
     add_count_rows(rows)
+    -- The motion `ys0` is left out.
+    table.insert(rows, { "0", zero_or(function() end) })
     for _, row in ipairs(footer) do
       table.insert(rows, row)
     end
