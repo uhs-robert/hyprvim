@@ -24,6 +24,8 @@ Submap.define({
     { "SHIFT + g",  function() vim.motion.send_raw(NM.G)  normal() end, "Last line"  },
     { "m",          function() vim.count.clear() vim.marks.list() normal() end, "Marks list" },
     { "h",          function() vim.count.clear() normal() vim.command.show_keys() end, "Key list" },
+    { "n",          vim.editor.open_from_submap(),                  "Edit in Vim (Normal)" },
+    { "i",          vim.editor.open_from_submap({ insert = true }), "Edit in Vim (Insert)" },
     table.unpack(common.footer()),
     -- stylua: ignore end
   },

@@ -50,7 +50,7 @@ Built on Hyprland’s native submap system, uses standard GUI application keyboa
 - **↩️ Undo/Redo** - Standard undo/redo (`u`, `Ctrl+r`)
 - **⌨️ Command Mode** - Execute commands (`:w`, `:q`, `:split`, `:float`, `:workspace`, `:reload`, etc.)
 - **🗺️ Which-Key HUD** - Shows all keybinds for submaps on entry. Press `SPACE` to toggle, or `?` in `NAVIGATE` and `NAV-SELECT` (requires `eww` or Quickshell)
-- **Open Vim/Nvim Anywhere** - Press `SUPER + N` in NORMAL or visual mode to open selected text in Vim/Nvim for complex editing. Save/close to paste.
+- **Open Vim/Nvim Anywhere** - Press `SUPER + N`, or `gn` (`gi` to start in INSERT), in NORMAL or visual mode to open selected text in Vim/Nvim for complex editing. Save/close to paste. Unlike Vim, `gn` does not select a search match and `gi` does not return to the last insert.
 
 > [!WARNING]
 > Just like real Vim, you also need to know how to exit HyprVim: press `SUPER + ESC` or `SUPER + V` again

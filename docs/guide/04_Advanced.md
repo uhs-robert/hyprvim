@@ -94,20 +94,30 @@ Two more differences from Vim:
 
 Sometimes the Vim-mode layer just doesn't cut it, for when you need macros and the full power of Vim.
 
-Select any text and then activate this keybind to send the text to Vim/Nvim. From there, make your edits. Save and close to paste back.
+Select any text and then activate this keybind to send the text to Vim/Nvim. From there, make your edits. Save and close to paste back. With nothing selected the editor opens empty, and saving pastes at the cursor.
 
-| Key                                  | Description                               |
-| ------------------------------------ | ----------------------------------------- |
-| `leader + N`, or `gn` in visual mode | Open editor with selection in NORMAL mode |
-| `leader + I`, or `gi` in visual mode | Open editor with selection in INSERT mode |
+| Key                | Description                               |
+| ------------------ | ----------------------------------------- |
+| `leader + N`, `gn` | Open editor with selection in NORMAL mode |
+| `leader + I`, `gi` | Open editor with selection in INSERT mode |
+
+The keys work in NORMAL, VISUAL and line-wise visual mode, and return to NORMAL.
+
+`gn` and `gi` differ from Vim, in NORMAL and VISUAL:
+
+- In Vim `gn` searches forward and selects the match, and in VISUAL it extends the selection to the next one. In HyprVim it opens the editor
+- In Vim `gi` inserts where INSERT mode was last left. In HyprVim it opens the editor in INSERT mode
 
 ### Opening Full Vim/Neovim
 
 Opens Vim/Nvim in a floating window. How it works:
 
-- Automatically grabs selected text (if any), opens in NORMAL mode
+- Automatically grabs selected text. With nothing selected the file is empty, also in editors that copy the current line then
 - Edit with full Vim features and your personal config
-- On save (`:w`), pastes content back to the focused window
+- On save (`:w`), pastes the content back into the window you came from. Quitting without a save changes nothing
+- If that window has closed by then, nothing is pasted, and a notification names the file that holds your text
+- Keys typed while the selection is read are ignored, and `ESC` then cancels. If the app hands over only a part of the selection, no editor opens
+- A terminal cannot replace its selection, so the text is pasted at the cursor
 - Perfect for complex form fields, multi-line edits, syntax highlighting, or writing a GitHub wiki in markdown
 
 ### Configuration
@@ -126,6 +136,7 @@ You can manually invoke this script (`scripts/vim-open-editor`) outside of HyprV
 
 - `--ext <ext>` - Set the file extension of the scratch file (enables syntax highlighting)
 - `--copy-selected` - Start with the currently selected text
+- `--from <file>` - Start with the text of a file, which is then removed
 - `--insert-mode` - Start the editor in INSERT mode instead of NORMAL mode
 
 <!-- Page Nav -->

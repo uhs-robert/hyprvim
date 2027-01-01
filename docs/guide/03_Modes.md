@@ -23,7 +23,7 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - Press `ESC` to return to NORMAL mode
 
 > [!NOTE]
-> `gn` and `gi` send the selected text to Vim/Nvim for editing in NORMAL or INSERT mode, respectively
+> `gn` and `gi` send the selected text to Vim/Nvim for editing in NORMAL or INSERT mode, respectively, and return to NORMAL. They work the same in line-wise visual mode. This differs from Vim, where `gn` extends the selection to the next search match. See [Edit Text in Vim/Nvim](04_Advanced.md#%EF%B8%8F-edit-text-in-vimnvim).
 
 `D` and `X` put the lines in the registers like `dd`. Differences from vim:
 
