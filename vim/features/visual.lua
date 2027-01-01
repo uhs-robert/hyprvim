@@ -364,7 +364,7 @@ end
 ---character is selected there if nothing was before.
 ---@param edit SelectionEdit
 ---@param text string  what was copied
----@param has_moved boolean  see `Visual.paste_over`
+---@param has_moved boolean  the selection was made or changed with keys
 ---@param is_primary boolean  the text was the primary selection as well, which keeps the last one also when nothing is selected
 ---@param cb fun(is_selection: boolean)
 local function tell_selection(edit, text, has_moved, is_primary, cb)
@@ -427,9 +427,57 @@ function Visual.take_selection(holds_no_keys, cb)
   end, { with_primary = true, keeps_image = true })
 end
 
----Paste over the selection and save the text that goes, as `p` does. Not for a terminal, see `Visual.delete_lines`.
----The paste is one key, so one undo brings the selection back. The text that goes is copied before, and nothing changes
----if the app hands over only a part of it. If it copies nothing, the text is pasted and nothing is saved.
+--- @class SelectionReplacement
+--- @field transform fun(selected: string|nil): string|nil  the text to paste over the selection; "" deletes it, nil leaves it. It gets nil when nothing is selected or the app gives no text
+--- @field has_moved boolean  see `tell_selection`
+--- @field prepare? fun(cb: fun())  runs once the selection is read, before anything else can change the primary selection
+--- @field on_paste? fun(selected: string|nil)  called with the paste key
+
+---Replace the selection with what `transform` makes of it. Not for a terminal, see `Visual.delete_lines`.
+---The paste is one key, so one undo brings the selection back. Nothing changes if the app hands over only a part of it.
+---@param edit SelectionEdit
+---@param replacement SelectionReplacement
+local function replace_selection(edit, replacement)
+  ---@param selected string|nil  nil when nothing is selected or that is unknown
+  ---@param is_unanswered? boolean  the app has copied nothing, and may still do so if it hangs
+  local function replace(selected, is_unanswered)
+    local text = replacement.transform(selected)
+    local is_delete = text == ""
+    if not text or is_delete and not selected then return edit.give_up() end
+    -- If a late copy is on the clipboard by then, the paste puts the selection in place of itself, and no text is lost.
+    local on_clipboard = is_delete and selected or text
+    -- Urgent, because the keys are held, and the late copy of a hanging app would be overwritten.
+    Clipboard.write(on_clipboard, is_unanswered and HAS_TEXT or nil, function()
+      if not edit.may_go_on() then return edit.give_up() end
+      edit.send(is_delete and { "", "Delete" } or { "CTRL", "v" })
+      if replacement.on_paste then replacement.on_paste(selected) end
+      if not is_delete then Registers.hold_paste() end
+      -- The mode ends here because the edit is done, not cancelled.
+      running = nil
+      Hypr.normal()
+      edit.release_clipboard()
+    end, true)
+  end
+
+  local prepare = replacement.prepare or function(cb) cb() end
+  read_selection(edit, function(text, result)
+    if not (text or result.is_empty) or not edit.may_go_on() then return edit.give_up() end
+    prepare(function()
+      if not edit.may_go_on() then return edit.give_up() end
+      if not text then return replace(nil, true) end
+      tell_selection(
+        edit,
+        text,
+        replacement.has_moved,
+        result.is_primary == true,
+        function(is_selection) replace(is_selection and text or nil) end
+      )
+    end)
+  end, { with_primary = true })
+end
+
+---Paste over the selection and save the text that goes, as `p` does. If the app copies nothing, the text is pasted and
+---nothing is saved.
 ---@param kind DeleteKind
 ---@param has_moved boolean  the selection was made or changed with keys
 function Visual.paste_over(kind, has_moved)
@@ -439,43 +487,22 @@ function Visual.paste_over(kind, has_moved)
   local edit = Visual.begin_edit(true)
   if not edit then return end
 
-  ---@param content string  of the source register
-  ---@param replaced string|nil  the selection, nil when nothing is selected or that is unknown
-  ---@param is_unanswered? boolean  the app has copied nothing, and may still do so if it hangs
-  local function replace(content, replaced, is_unanswered)
-    local is_delete = content == ""
-    if is_delete and not replaced then return edit.give_up() end
-    -- Repeated text and not repeated keys: that is one undo step. And if a late copy is on the clipboard by then, the
-    -- paste puts the selection in place of itself, once, and no text is lost.
-    local on_clipboard = is_delete and replaced or content:rep(count)
-    -- Urgent, because the keys are held, and the late copy of a hanging app would be overwritten.
-    Clipboard.write(on_clipboard, is_unanswered and HAS_TEXT or nil, function()
-      if not edit.may_go_on() then return edit.give_up() end
-      edit.send(is_delete and { "", "Delete" } or { "CTRL", "v" })
-      if replaced then Registers.save_replaced(replaced, kind) end
-      if not is_delete then Registers.hold_paste() end
-      -- The mode ends here because the edit is done, not cancelled.
-      running = nil
-      Hypr.normal()
-      edit.release_clipboard()
-    end, true)
-  end
-
-  read_selection(edit, function(text, result)
-    if not (text or result.is_empty) or not edit.may_go_on() then return edit.give_up() end
+  local content = ""
+  replace_selection(edit, {
+    has_moved = has_moved,
     -- Before the text that goes is saved: the source can be the register that gets it.
-    Registers.read(source, function(content)
-      if not edit.may_go_on() then return edit.give_up() end
-      if not text then return replace(content, nil, true) end
-      tell_selection(
-        edit,
-        text,
-        has_moved,
-        result.is_primary == true,
-        function(is_selection) replace(content, is_selection and text or nil) end
-      )
-    end)
-  end, { with_primary = true })
+    prepare = function(cb)
+      Registers.read(source, function(text)
+        content = text
+        cb()
+      end)
+    end,
+    -- Repeated text and not repeated keys: that is one undo step.
+    transform = function() return content:rep(count) end,
+    on_paste = function(selected)
+      if selected then Registers.save_replaced(selected, kind) end
+    end,
+  })
 end
 
 return Visual
