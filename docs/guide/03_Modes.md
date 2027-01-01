@@ -34,13 +34,14 @@ Differences from Vim for `I` and `A`:
 
 - On a selection made backward, `I` still goes to the start of the first selected line and `A` to the end of the selection. Vim mostly follows the cursor
 - In line-wise visual mode `A` always appends at the end of the last line. Vim appends after the column of the cursor
-- `v3I` inserts the text once. Vim inserts it three times
+- `v3I`, `v3A`, `V3I` and `V3A` insert the text once. Vim inserts it three times
 - `vA` with the cursor at the end of a line or on an empty line starts on the next line, as `a` does in NORMAL. `vI` on an empty first line also starts on the next line
 - If the motions leave nothing selected on an empty line, as with `vjk`, `I` can start a line up and `A` a line down. The same goes for motions that cannot move: up from an empty first line, or down from an empty last line
+- On wrapped text `I` goes to the start of the screen row, not of the whole line
 - On wrapped text in a browser, after `V`, `k`, `j`, which selects up a row and back down, both can be one row off
 - In Firefox both can start on the line above when the selection begins or ends on an empty line ([#66](https://github.com/uhs-robert/hyprvim/issues/66))
-- In LibreOffice Writer both can land a character or a line off, because its arrow keys do not collapse a selection to its edge
-- After you select several lines with the mouse and press `v`, `V`, `I` goes to the line of the cursor
+- In LibreOffice Writer both can land a character or a line off, because its arrow keys do not collapse a selection to its edge. A letter typed almost together with `I` or `A` can replace the selection there
+- After you select several lines with the mouse, `I` and line-wise `A` can go to the row of the cursor instead of the first or last selected row, as with `vVI`, `vVA`, `vkI` and `v$I`
 
 `D` and `X` put the lines in the registers like `dd`. Differences from vim:
 
