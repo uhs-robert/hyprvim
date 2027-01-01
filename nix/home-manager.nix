@@ -20,12 +20,14 @@ in
 
   config = lib.mkIf cfg.enable {
     home.packages =
-      [ pkgs.wl-clipboard ]
+      [
+        pkgs.wl-clipboard
+        pkgs.jq
+        pkgs.lua
+      ]
       ++ lib.optionals cfg.whichKey.enable [
         pkgs.eww
-        pkgs.jq
         pkgs.socat
-        pkgs.lua
       ];
 
     home.file.".config/hypr/lua/plugins/hyprvim".source =

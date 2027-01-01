@@ -180,7 +180,7 @@ require("lua/plugins/hyprvim").setup({
 })
 ```
 
-When `whichKey.enable = true`, the module also installs the dependencies required by the WhichKey HUD.
+The module always installs `wl-clipboard`, `jq` and `lua`, which the `gh` key list needs. When `whichKey.enable = true`, it also installs `eww` and `socat` for the WhichKey HUD.
 
 ### Manual Install
 
