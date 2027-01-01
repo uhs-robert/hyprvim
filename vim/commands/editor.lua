@@ -38,15 +38,20 @@ local function write_text(text)
   return nil
 end
 
----Whether a mode of HyprVim is on. Not in one of the user's own submaps, and not with none.
----@return boolean
-local function is_mode_on() return Submap.registry[Submap.active()] ~= nil end
+---The mode to be in once the editor has closed, for a bind of the user's own that names none.
+---@param active string  the live submap
+---@return string|nil  nil to leave it alone, as with no mode of HyprVim on
+local function mode_after(active)
+  local kind = Submap.kind(active)
+  if kind == "text" then return "NORMAL" end
+  if kind == "navigate" or kind == "insert" then return active end
+end
 
----Run the script. A mode that is on is left first, so that typing reaches the editor.
+---Run the script. A mode of HyprVim is left first, so that typing reaches the editor.
 ---@param args string[]
 ---@param after_submap string|nil
 local function run_script(args, after_submap)
-  if is_mode_on() then Submap.reset() end
+  if Submap.kind(Submap.active()) then Submap.reset() end
   local cmd = table.concat(args, " ")
   if after_submap then
     Hypr.cmd_then_dispatch(cmd, string.format('hl.dsp.submap("%s")', after_submap))()
@@ -61,6 +66,10 @@ function Editor.open(opts)
   opts = opts or {}
   local copy_selected = opts.copy_selected ~= false
   local ext = opts.ext or "md"
+  local active = Submap.active()
+  -- Only there are keys held for the read: a file explorer refuses the mode that holds them.
+  local is_text_mode = Submap.kind(active) == "text"
+  local after_submap = opts.after_submap or mode_after(active)
   -- stylua: ignore
   local args = { SCRIPT,
     "--term",   Config.applications.terminal,
@@ -75,18 +84,18 @@ function Editor.open(opts)
   if opts.insert_mode then args[#args + 1] = "--insert-mode" end
 
   if copy_selected and not is_terminal then
-    return VisualEdit.take_selection(not is_mode_on(), function(selected)
+    return VisualEdit.take_selection(not is_text_mode, function(selected)
       if selected then
         local path = write_text(selected)
         -- An empty editor would paste over the selection.
-        if not path then return is_mode_on() and Hypr.normal() end
+        if not path then return is_text_mode and Hypr.normal() end
         args[#args + 1] = "--from " .. Utils.sh_escape(path)
       end
-      run_script(args, opts.after_submap)
+      run_script(args, after_submap)
     end)
   end
   if copy_selected then args[#args + 1] = "--copy-selected" end
-  run_script(args, opts.after_submap)
+  run_script(args, after_submap)
 end
 
 ---Build a bind action that opens the editor on the current selection,
