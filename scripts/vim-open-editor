@@ -65,8 +65,10 @@ local function run(cmd) os.execute(cmd) end
 --- Send a shortcut to `cfg.window`, or to the active window, via hyprctl dispatch.
 --- @param mods string  e.g. "CTRL" or "CTRL SHIFT"
 --- @param key string   e.g. "C", "V"
+--- @return boolean  false when Hyprland did not take it
 local function send_shortcut(mods, key)
-  run(
+  -- hyprctl can exit with 0 for a dispatch that failed, so its answer tells.
+  local answer = pread(
     string.format(
       "hyprctl dispatch 'hl.dsp.send_shortcut({mods=[[%s]],key=[[%s]],window=[[%s]]})'",
       mods,
@@ -74,6 +76,7 @@ local function send_shortcut(mods, key)
       cfg.window or "activewindow"
     )
   )
+  return answer == "ok"
 end
 
 --- Print an error to stderr and exit with code 1.
@@ -194,33 +197,62 @@ local function get_mtime(path) return tonumber(pread("stat -c %.Y " .. sq(path))
 --- Write `content` to wl-copy's stdin with optional extra flags (e.g. "-n").
 --- @param content string
 --- @param flags? string  Extra flags passed to wl-copy
+--- @return boolean  false when wl-copy failed
 local function wl_write(content, flags)
   local p = io.popen("wl-copy " .. (flags or ""), "w")
-  if p then
-    p:write(content)
-    p:close()
-  end
+  if not p then return false end
+  local is_written = p:write(content)
+  return p:close() == true and is_written ~= nil
+end
+
+--- Show a message on screen. The script has no terminal that the user sees.
+--- @param message string
+local function notify(message) run("hyprctl notify -1 10000 0 " .. sq("HyprVim: " .. message)) end
+
+--- Write the clipboard to `path`.
+--- @param type_flag string
+--- @param path string
+--- @return boolean  false when `path` does not hold all of it
+local function write_clipboard_to(type_flag, path)
+  -- Through Lua: wl-paste does not report a write that fails, as on a full disk.
+  local source = io.popen("wl-paste --no-newline " .. type_flag .. " 2>/dev/null")
+  if not source then return false end
+  local content = source:read("*a")
+  if not source:close() or not content then return false end
+  run("umask 077; : >" .. sq(path))
+  local file = io.open(path, "w")
+  if not file then return false end
+  local is_written = file:write(content)
+  return file:close() == true and is_written ~= nil
 end
 
 --- Save the clipboard to a file, as bytes, so that an image stays one.
---- @return fun() restore  puts it back, or empties the clipboard if there was nothing on it
+--- @return (fun())|nil restore  puts it back, or empties the clipboard if there was nothing on it. nil when there is
+--- something on the clipboard that could not be saved, which must then stay
 local function save_clipboard()
+  local types = pread("wl-paste --list-types")
+  if types == "" then
+    return function() run("wl-copy --clear") end
+  end
+
   -- In the runtime directory: the clipboard can hold a password.
   local path = Utils.tmp_path("clip")
   -- Without a type, wl-paste takes the text of an image that a browser has copied.
-  local image = pread("wl-paste --list-types"):match("image/[%w.+-]+")
+  local image = types:match("image/[%w.+-]+")
   local type_flag = image and ("--type " .. sq(image)) or ""
-  local is_saved = os.execute(string.format("umask 077; wl-paste --no-newline %s >%s 2>/dev/null", type_flag, sq(path)))
+  if not write_clipboard_to(type_flag, path) then
+    os.remove(path)
+    return nil
+  end
 
   return function()
-    if is_saved then
-      -- wl-copy cannot guess the type of a single byte.
-      if not image and pread("stat -c %s " .. sq(path)) == "1" then type_flag = "--type text/plain" end
-      run(string.format("wl-copy %s <%s", type_flag, sq(path)))
+    -- wl-copy cannot guess the type of a single byte.
+    if not image and pread("stat -c %s " .. sq(path)) == "1" then type_flag = "--type text/plain" end
+    if os.execute(string.format("wl-copy %s <%s", type_flag, sq(path))) then
+      os.remove(path)
     else
-      run("wl-copy --clear")
+      notify("the clipboard could not be restored. It is in " .. path)
     end
-    os.remove(path)
   end
 end
 
@@ -230,6 +262,11 @@ end
 --- @param tmpfile string
 local function copy_selected(tmpfile)
   local restore_clipboard = save_clipboard()
+  if not restore_clipboard then
+    os.remove(tmpfile)
+    notify("the clipboard could not be saved, so nothing was copied.")
+    die("Could not save the clipboard")
+  end
   run("wl-copy --clear")
   send_shortcut(cfg.in_terminal and "CTRL SHIFT" or "CTRL", "C")
   run("sleep 0.3")
@@ -292,44 +329,72 @@ local function is_in_terminal()
   return Window.is_terminal_window(class, tonumber(info:match("\n%s*pid: (%d+)")))
 end
 
+--- Whether `cfg.window` is still open.
+--- @return boolean
+local function has_window()
+  if not cfg.window then return true end
+  local heading = "Window " .. cfg.window:gsub("^address:0x", "") .. " "
+  return pread("hyprctl clients"):find(heading, 1, true) ~= nil
+end
+
 --- Give the focus back to `cfg.window`.
 --- @return boolean  false when that window has closed
 local function focus_window()
   if not cfg.window or active_window() == cfg.window then return true end
-  local heading = "Window " .. cfg.window:gsub("^address:0x", "") .. " "
-  if not pread("hyprctl clients"):find(heading, 1, true) then return false end
+  if not has_window() then return false end
   run(string.format("hyprctl dispatch 'hl.dsp.focus({window=[[%s]]})'", cfg.window))
   run("sleep 0.1")
   return true
 end
 
---- Paste the contents of `tmpfile` into the window the editor was opened from, and restore the clipboard afterwards.
---- Does nothing if the file is empty or contains only newlines.
+--- Put `text` into the window the editor was opened from, and restore the clipboard afterwards.
+--- @param text string
+--- @return string|nil failure  why it was not pasted
+local function paste_text(text)
+  local closed = "the window has closed."
+  if not focus_window() then return closed end
+
+  local restore_clipboard = save_clipboard()
+  if not restore_clipboard then return "the clipboard could not be saved, so nothing was pasted." end
+
+  local failure
+  if not wl_write(text, #text == 1 and "-n --type text/plain" or "-n") then
+    failure = "the text could not be copied."
+  else
+    run("sleep 0.2")
+    -- It can have closed during the wait.
+    if not has_window() then
+      failure = closed
+    elseif not send_shortcut(cfg.in_terminal and "CTRL SHIFT" or "CTRL", "V") then
+      failure = "the paste key could not be sent."
+    else
+      -- The app takes the text a moment after the key.
+      run("sleep 0.2")
+    end
+  end
+  restore_clipboard()
+  return failure
+end
+
+--- Paste the contents of `tmpfile` back. Does nothing if the file is empty or contains only newlines.
 --- @param tmpfile string
 --- @return boolean  false when the text could not be pasted, so that the file is its only copy
 local function paste_content(tmpfile)
   local f = io.open(tmpfile, "r")
-  if not f then return true end
-  -- Editors and format-on-save hooks append trailing newlines; so strip them all.
-  local text = f:read("*a"):gsub("\n+$", "")
-  f:close()
-
-  if text == "" then return true end
-
-  if not focus_window() then
-    local message = "HyprVim: the window has closed. Your text is in " .. tmpfile
-    run("hyprctl notify -1 10000 0 " .. sq(message))
+  local content = f and f:read("*a")
+  if f then f:close() end
+  if not content then
+    notify("could not read " .. tmpfile .. ", so nothing was pasted.")
     return false
   end
 
-  local restore_clipboard = save_clipboard()
-  wl_write(text, #text == 1 and "-n --type text/plain" or "-n")
-  run("sleep 0.2")
-  send_shortcut(cfg.in_terminal and "CTRL SHIFT" or "CTRL", "V")
-  -- The app takes the text a moment after the key.
-  run("sleep 0.2")
-  restore_clipboard()
-  return true
+  -- Editors and format-on-save hooks append trailing newlines; so strip them all.
+  local text = content:gsub("\n+$", "")
+  if text == "" then return true end
+
+  local failure = paste_text(text)
+  if failure then notify(failure .. " Your text is in " .. tmpfile) end
+  return failure == nil
 end
 
 --- Entry point: parse args, validate environment, open editor, paste result.
