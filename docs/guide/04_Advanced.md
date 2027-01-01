@@ -137,7 +137,7 @@ Differences from Vim and the plugin:
 How it works, and what follows from that:
 
 - HyprVim copies the text and pastes it back with the delimiters. Keys typed meanwhile are ignored. That is about 0.2 seconds, 0.4 when nothing is selected, and longer on a busy machine. `ESC` before the paste cancels it
-- Your clipboard is back 0.2 seconds after the paste, text and images alike. Copied files come back only as their paths, and text only without its formatting. A `p`, or another surround, typed in that time waits for it
+- Your clipboard is back 0.2 seconds after the paste, text and images alike. Copied files come back only as their paths, and text only without its formatting. A `p`, or another surround, typed in that time waits for it. So does a command such as `dd` that is typed just as the clipboard comes back, and keys typed right after it are ignored
 - If the app does not hand over the whole text within 0.3 seconds, or you go to another window, nothing changes
 - An app that hangs for more than 0.1 seconds right at the paste can put the text next to the old one, or paste what was on your clipboard before. If another program copies something at that very moment, the app can paste that instead. One undo brings the text back
 - When you type a tag for a selection, the popup has the focus. If the app drops or changes the selection then, nothing changes

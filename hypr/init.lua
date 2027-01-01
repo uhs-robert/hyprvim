@@ -113,6 +113,7 @@ end
 --- A command that finishes on timers, tied to the mode and window it began in.
 --- @class HyprVimPendingCommand
 --- @field extra_read_ms integer  added to the clipboard read, for an app still busy with a long selection
+--- @field is_current    fun(): boolean  whether its mode is still on
 --- @field is_in_window  fun(): boolean  whether its window still has the focus
 --- @field finish        fun(mode: string)  enter its end mode once, unless the user has moved on
 --- @field drop          fun()  give up before the edit; an operator does not stay waiting
@@ -124,6 +125,8 @@ function Hyprland.begin_command(extra_read_ms)
   local command = { extra_read_ms = extra_read_ms or 0 }
 
   local function is_current() return Submap.current == mode and user_normals == normals end
+
+  command.is_current = is_current
 
   function command.is_in_window() return active_address()[1] == window end
 
@@ -171,6 +174,12 @@ function Hyprland.send_burst(shortcuts, cb, on_drop)
     return
   end
 
+  local Registers = require("hyprvim.vim.features.registers")
+  local spec = Submap.registry[Submap.current]
+  -- The next key would run in the operator as well, and the `w` of `ddw` would delete once more.
+  local holds_keys = spec and spec.operator and not Submap.is_suspended() and Registers.must_wait_for_paste()
+  if holds_keys then Submap.enter(Registers.WAIT_MODE) end
+
   local command = Hyprland.begin_command(#parts > LONG_BURST_KEYS and #parts * LONG_BURST_MS_PER_KEY or 0)
   local drop = on_drop or command.drop
   local has_keys = #parts > 0
@@ -188,7 +197,9 @@ function Hyprland.send_burst(shortcuts, cb, on_drop)
     if not is_timed_out then drop() end
   end
   -- `cb` may cut or copy, which would hide the last cut from its register.
-  require("hyprvim.vim.features.registers").settle(function()
+  Registers.settle(function()
+    local is_cancelled = holds_keys and not command.is_current()
+    if is_cancelled then return end
     parts[#parts + 1] = "eval " .. Callback.register(run)
     bursts_under_way = bursts_under_way + 1
     send()
