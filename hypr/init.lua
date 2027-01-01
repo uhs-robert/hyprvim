@@ -113,7 +113,8 @@ end
 --- A command that finishes on timers, tied to the mode and window it began in.
 --- @class HyprVimPendingCommand
 --- @field extra_read_ms integer  added to the clipboard read, for an app still busy with a long selection
---- @field is_current    fun(): boolean  whether its mode is still on
+--- @field is_current    fun(): boolean  whether its mode is still on and it has not finished
+--- @field end_mode?     string  mode to enter at the end, whatever the command asks for
 --- @field is_in_window  fun(): boolean  whether its window still has the focus
 --- @field finish        fun(mode: string)  enter its end mode once, unless the user has moved on
 --- @field drop          fun()  give up before the edit; an operator does not stay waiting
@@ -126,16 +127,16 @@ function Hyprland.begin_command(extra_read_ms)
 
   local function is_current() return Submap.current == mode and user_normals == normals end
 
-  command.is_current = is_current
-
   function command.is_in_window() return active_address()[1] == window end
 
   local is_finished = false
+  function command.is_current() return is_current() and not is_finished end
+
   function command.finish(end_mode)
     if is_finished or not is_current() then return end
     is_finished = true
     is_returning = true
-    Submap.enter(end_mode)
+    Submap.enter(command.end_mode or end_mode)
     is_returning = false
   end
 
@@ -147,6 +148,18 @@ function Hyprland.begin_command(extra_read_ms)
   end
 
   return command
+end
+
+-- The last command that held the keys while it waited for the clipboard.
+local held_command ---@type HyprVimPendingCommand|nil
+
+--- Escape typed behind a complete command that still waits: the command runs, as in vim, and ends in NORMAL. The mode
+--- stays on until then, or the next keys would go first and the command would act on the wrong text.
+--- @return boolean  false when no command waits
+function Hyprland.escape_held_command()
+  if not held_command or not held_command.is_current() then return false end
+  held_command.end_mode = "NORMAL"
+  return true
 end
 
 --- Send shortcuts in one hyprctl --batch (single IPC round, no inter-key delay).
@@ -175,12 +188,13 @@ function Hyprland.send_burst(shortcuts, cb, on_drop)
   end
 
   local Registers = require("hyprvim.vim.features.registers")
-  local spec = Submap.registry[Submap.current]
-  -- The next key would run in the operator as well, and the `w` of `ddw` would delete once more.
-  local holds_keys = spec and spec.operator and not Submap.is_suspended() and Registers.must_wait_for_paste()
+  local is_in_mode = Submap.registry[Submap.current] ~= nil and not Submap.is_suspended()
+  -- The next key would go first, or run in the operator as well: the `w` of `ddw` would delete once more.
+  local holds_keys = is_in_mode and Registers.must_wait_for_paste()
   if holds_keys then Submap.enter(Registers.WAIT_MODE) end
 
   local command = Hyprland.begin_command(#parts > LONG_BURST_KEYS and #parts * LONG_BURST_MS_PER_KEY or 0)
+  if holds_keys then held_command = command end
   local drop = on_drop or command.drop
   local has_keys = #parts > 0
   local keys_sent, is_timed_out = false, false

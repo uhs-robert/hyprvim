@@ -23,6 +23,14 @@ local VS = motion.shortcuts.VISUAL
 local SEL = motion.shortcuts.SELECT
 
 -- ── Visual actions ────────────────────────────────────────────────────────────
+local function whole_lines()
+  Hypr.send_burst({ { "SHIFT", "HOME" }, { "SHIFT", "END" } }, function(command)
+    command.finish("V-LINE")
+    local is_escaped = command.end_mode ~= nil
+    if is_escaped then motion.send_sequence(SEL.deselect) end
+  end)
+end
+
 -- stylua: ignore start
 local function change_sel()    reg.handle_delete("INSERT") end
 local function delete_sel()    reg.handle_delete("NORMAL") end
@@ -117,7 +125,7 @@ Submap.define({
       { "0", count.handle_zero_visual, "Start of line" },
       -- Mode switches
       { "g", Submap.switch("G-VISUAL"), "+Goto" },
-      { "SHIFT + v", function() Hypr.send_burst({ { "SHIFT", "HOME" }, { "SHIFT", "END" } }, Submap.switch("V-LINE")) end, "V-Line mode" },
+      { "SHIFT + v", whole_lines, "V-Line mode" },
       -- Editor
       { LEADER .. " + n", vim.editor.open_from_submap(),                  "Edit in Vim (Normal)" },
       { LEADER .. " + i", vim.editor.open_from_submap({ insert = true }), "Edit in Vim (Insert)" },
@@ -237,7 +245,9 @@ visual_text_object("V-AROUND", "VISUAL", {
 Submap.define({
   name = reg.WAIT_MODE,
   operator = true,
-  escape = "NORMAL",
+  escape = function()
+    if not Hypr.escape_held_command() then normal() end
+  end,
   -- The edit belongs to the window it was typed in.
   on_other_window = "NORMAL",
   on_exit = VisualEdit.on_wait_exit,

@@ -69,7 +69,8 @@ Submap.define({
   on_enter = function(ctx)
     if ctx.from == "G-VLINE" then return end -- keep the line-selection anchor on return from G-VLINE
     count.clear()
-    if ctx.from == "VISUAL" then
+    -- From VISUAL, which has selected the lines. In between it can have waited for the clipboard.
+    if ctx.from == "VISUAL" or ctx.from == reg.WAIT_MODE then
       lm.reset()
       return
     end
