@@ -57,7 +57,7 @@ function Surround.tag_delimiters(input)
   if not tag:find("[^%s/]") then return nil end
   local self_closing = tag:match("^(.*)/$")
   if self_closing then return { open = "<" .. self_closing .. " />", close = "" } end
-  return { open = "<" .. tag .. ">", close = "</" .. tag:match("^[^ ]*") .. ">" }
+  return { open = "<" .. tag .. ">", close = "</" .. tag:match("^%S*") .. ">" }
 end
 
 ---Put the delimiters on lines of their own, with the indent of the first line, and indent the text by a tab.
