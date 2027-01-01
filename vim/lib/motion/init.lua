@@ -133,6 +133,18 @@ end
 ---@param shortcuts {[1]: string, [2]: string}[]
 function VimMotion.send_sequence(shortcuts) Hypr.send_burst(shortcuts) end
 
+---Keys that select a text object. A count extends it forward: 3iw ~ word + next 2 words.
+---@param object {[1]: string, [2]: string}[]
+---@param next_object {[1]: string, [2]: string}
+---@return {[1]: string, [2]: string}[]
+function VimMotion.object_keys(object, next_object)
+  local keys = { table.unpack(object) }
+  for _ = 2, VimCount.get() do
+    keys[#keys + 1] = next_object
+  end
+  return keys
+end
+
 ---Return a bind action that sends a visual-mode motion key (always GUI, extends selection).
 ---@param key string
 ---@return fun()

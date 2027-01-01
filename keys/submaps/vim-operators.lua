@@ -18,15 +18,18 @@ local footer = common.footer()
 -- iw/ip; true around-objects would need trailing-whitespace handling.
 local SEL = motion.shortcuts.SELECT
 
+-- [count]× sel.
+local function repeated_keys(sel)
+  local keys = {}
+  for _ = 1, count.get() do
+    keys[#keys + 1] = sel
+  end
+  return keys
+end
+
 -- Select [count]× sel via send_burst, then run the operator action.
 local function sel_then(sel, action)
-  return function()
-    local keys = {}
-    for _ = 1, count.get() do
-      keys[#keys + 1] = sel
-    end
-    Hypr.send_burst(keys, action)
-  end
+  return function() Hypr.send_burst(repeated_keys(sel), action) end
 end
 
 -- Count-insensitive: clear count, select once, then act.
@@ -42,19 +45,22 @@ local function seq_then(seq, action)
   return function() Hypr.send_burst(seq, action) end
 end
 
--- Select [count] lines from the cursor's line down, then act once, so that one register entry holds them all.
-local function lines_then(action)
-  return function()
-    local n = count.get()
-    -- No Down is sent there, and `send_burst` would drop the whole selection with it.
-    if Submap.is_in_explorer_field() then n = 1 end
-    local keys = { SEL.line[1] }
-    for _ = 2, n do
-      keys[#keys + 1] = motion.shortcuts.VISUAL.j
-    end
-    keys[#keys + 1] = SEL.line[2]
-    Hypr.send_burst(keys, action)
+-- Keys that select [count] lines from the cursor's line down.
+local function line_keys()
+  local n = count.get()
+  -- No Down is sent there, and `send_burst` would drop the whole selection with it.
+  if Submap.is_in_explorer_field() then n = 1 end
+  local keys = { SEL.line[1] }
+  for _ = 2, n do
+    keys[#keys + 1] = motion.shortcuts.VISUAL.j
   end
+  keys[#keys + 1] = SEL.line[2]
+  return keys
+end
+
+-- Select [count] lines, then act once, so that one register entry holds them all.
+local function lines_then(action)
+  return function() Hypr.send_burst(line_keys(), action) end
 end
 
 -- Digits typed after an operator. No descriptions, which keeps them out of the which-key HUD.
@@ -117,19 +123,8 @@ end
 --- @param on_last  fun()   action for last-line goto
 local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
   local text_obj_rows = function()
-    -- A count extends the object forward: 3iw ~ word + next 2 words.
     local function obj(seq, ext, action)
-      return function()
-        local n = count.get()
-        local keys = {}
-        for _, s in ipairs(seq) do
-          keys[#keys + 1] = s
-        end
-        for _ = 2, n do
-          keys[#keys + 1] = ext
-        end
-        Hypr.send_burst(keys, action)
-      end
+      return function() Hypr.send_burst(motion.object_keys(seq, ext), action) end
     end
     local word = obj(SEL.inner_word, SEL.next_word, on_word)
     local select_para = obj(SEL.inner_para, SEL.next_para, on_para)
