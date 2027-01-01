@@ -4,7 +4,7 @@ def normalize_key(key; modmask):
   (((modmask / 8 | floor) % 2) == 1) as $alt |
   (((modmask / 64 | floor) % 2) == 1) as $super |
   (key
-    | gsub("SLASH"; "/") | gsub("BACKSLASH"; "\\\\")
+    | gsub("BACKSLASH"; "\\") | gsub("SLASH"; "/")
     | gsub("COMMA"; ",") | gsub("PERIOD"; ".")
     | gsub("SEMICOLON"; ";") | gsub("APOSTROPHE"; "'")
     | gsub("GRAVE"; "`") | gsub("BRACKETLEFT"; "[") | gsub("BRACKETRIGHT"; "]")
@@ -27,6 +27,7 @@ def normalize_key(key; modmask):
           | gsub("^\\[$"; "{") | gsub("^\\]$"; "}") | gsub("^\\\\$"; "|")
           | gsub("^;$"; ":") | gsub("^,$"; "<")
           | gsub("^\\.$"; ">") | gsub("^/$"; "?")
+          | gsub("^'$"; "\"") | gsub("^`$"; "~")
         ) as $translated
         | if (($translated | test("^[a-zA-Z0-9]$")) | not) and ($translated == $k) then
             ("S-" + $translated)
