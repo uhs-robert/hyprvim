@@ -189,7 +189,12 @@ local function once_focused(request, cb, polls)
   if not Submap.is_suspended() then return end
   local window = hl.get_active_window()
   if window and window.address == request.address and not Submap.is_held() then return cb() end
-  if polls == 0 then return Hypr.normal() end
+  if polls == 0 then
+    local is_in_other_window = window and window.address ~= request.address
+    -- No mode was on there while the popup was open, so the user can be typing text.
+    if is_in_other_window then return require("hyprvim.vim.focus").leave_vim() end
+    return Hypr.normal()
+  end
   hl.timer(function() once_focused(request, cb, polls - 1) end, { timeout = FOCUS_POLL_MS, type = "oneshot" })
 end
 
