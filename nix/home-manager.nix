@@ -23,7 +23,8 @@ in
       [
         pkgs.wl-clipboard
         pkgs.jq
-        pkgs.lua
+        # lowPrio so a Lua the user already has in home.packages wins bin/lua without a collision.
+        (lib.lowPrio pkgs.lua)
       ]
       ++ lib.optionals cfg.whichKey.enable [
         pkgs.eww
