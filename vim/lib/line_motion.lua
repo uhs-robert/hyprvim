@@ -89,13 +89,11 @@ function VLineMotion.insert_after(keys)
   Submap.enter("INSERT")
 end
 
----Select the current line (End -> Shift+Home) and enter V-LINE mode.
----Sets the first-motion flag so the next `j`/`k` anchors correctly.
+---V-LINE begins on the line of the caret. Sets the first-motion flag so the next `j`/`k` anchors correctly.
 function VLineMotion.setup()
   local f = io.open(flag_path(), "w")
   if f then f:close() end
   VLineMotion.begin_selection(true)
-  Hypr.send_batch({ { "", "End" }, { "SHIFT", "Home" } })
 end
 
 ---Clear the first-motion flag. Called on V-LINE exit to avoid stale state.

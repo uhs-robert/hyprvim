@@ -22,7 +22,7 @@ local LARGEST_COUNT = 1000
 ---Send keys from one callback that `hyprctl eval` runs. As a batch, thousands of keys are too long for one argument and
 ---can arrive cut off. Keys typed before the callback runs are not held off, as with `5j`.
 ---@param keys Shortcut[]
----@param is_visual? boolean  whether the keys extend a selection
+---@param is_visual? boolean  whether the keys make or extend a selection
 ---@param on_sent? fun()
 local function send_from_callback(keys, is_visual, on_sent)
   local command = Hypr.begin_command()
@@ -35,6 +35,26 @@ local function send_from_callback(keys, is_visual, on_sent)
     if on_sent then on_sent() end
   end)
   hl.dispatch(hl.dsp.exec_cmd("hyprctl eval " .. sh_escape(call)))
+end
+
+---Whether Up or Down in the keys would move the focus from a file explorer's text field to the files.
+---@param keys Shortcut[]
+---@return boolean
+local function leaves_explorer_field(keys)
+  if not Submap.is_in_explorer_field() then return false end
+  for _, s in ipairs(keys) do
+    if s[2] == "UP" or s[2] == "DOWN" then return true end
+  end
+  return false
+end
+
+---Send keys that make or extend a selection, each once. They go after the bind has run, so an `I` or `A` typed right
+---behind can come first. They are dropped then.
+---@param keys Shortcut[]
+function VimMotion.send_selection(keys)
+  -- All or none: the Home and End around an Up or Down would still change the selection.
+  if leaves_explorer_field(keys) then return end
+  send_from_callback(keys, true)
 end
 
 ---Split a key string into `{mods, key}` for terminal dispatch.
@@ -149,7 +169,7 @@ function VimMotion.prev_word_end(is_visual)
   local n = math.min(VimCount.get(), LARGEST_COUNT)
   if n == 1 then
     if is_visual then lm.note_up() end
-    return VimMotion.send_sequence(one_ge)
+    return (is_visual and VimMotion.send_selection or VimMotion.send_sequence)(one_ge)
   end
 
   local keys = {}
@@ -176,7 +196,7 @@ function VimMotion.send_visual(key, n)
         seq[#seq + 1] = s
       end
     end
-    Hypr.send_burst(seq)
+    VimMotion.send_selection(seq)
   else
     ---@cast shortcut {[1]:string,[2]:string}
     if n == 1 then
@@ -186,7 +206,7 @@ function VimMotion.send_visual(key, n)
       for _ = 1, n do
         seq[#seq + 1] = shortcut
       end
-      Hypr.send_burst(seq)
+      VimMotion.send_selection(seq)
     end
   end
 end
@@ -236,15 +256,11 @@ function VimMotion.action(key, opts)
   end
 end
 
----Return a bind action that sends a sequence of `{mods, key}` pairs.
----@param seq  {[1]: string, [2]: string}[]
----@param opts { clear_count?: boolean }|nil
+---Return a bind action that sends keys which extend the selection.
+---@param keys Shortcut[]
 ---@return fun()
-function VimMotion.action_seq(seq, opts)
-  return function()
-    if opts and opts.clear_count then VimCount.clear() end
-    VimMotion.send_sequence(seq)
-  end
+function VimMotion.action_selection(keys)
+  return function() VimMotion.send_selection(keys) end
 end
 
 return VimMotion

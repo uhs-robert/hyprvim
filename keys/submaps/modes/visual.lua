@@ -19,13 +19,16 @@ local send = Hypr.send
 local normal = Submap.switch("NORMAL")
 local va = motion.action_visual
 local vm = motion.action
-local va_seq = motion.action_seq
+local va_seq = motion.action_selection
 local VS = motion.shortcuts.VISUAL
 local SEL = motion.shortcuts.SELECT
 
 -- ── Visual actions ────────────────────────────────────────────────────────────
 local function whole_lines()
-  Hypr.send_burst({ { "SHIFT", "HOME" }, { "SHIFT", "END" } }, function(command)
+  Hypr.send_burst({}, function(command)
+    -- An `I` or `A` typed right behind has entered INSERT, where the next letter would replace the lines.
+    if not command.is_current() then return end
+    Hypr.send_all({ { "SHIFT", "HOME" }, { "SHIFT", "END" } })
     command.finish("V-LINE")
     local is_escaped = command.end_mode ~= nil
     if is_escaped then motion.send_sequence(SEL.deselect) end
@@ -251,7 +254,7 @@ local function visual_text_object(name, parent_name, objects)
       -- The object begins a selection of its own, forward.
       lm.begin_selection()
       lm.note_down()
-      motion.send_sequence(seq)
+      motion.send_selection(seq)
       if ext and n > 1 then motion.send_raw(ext, n - 1) end
       parent()
     end

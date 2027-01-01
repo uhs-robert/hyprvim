@@ -112,6 +112,7 @@ Submap.define({
       return
     end
     lm.setup()
+    motion.send_selection(SEL.line_from_end)
   end,
   escape = function()
     lm.reset()
