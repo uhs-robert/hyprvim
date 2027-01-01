@@ -59,6 +59,20 @@ Thunar, Nautilus, Nemo, Dolphin and PCManFM-Qt are set to `navigate` out of the 
 
 Terminals stay on `manual`. NORMAL sends them raw Vim keys for motions, but its edit keys still send GUI shortcuts such as `Ctrl+X`. If you use your shell's vi mode instead, set your terminal to `off`, e.g. `kitty = "off"`.
 
+### `terminal_classes`
+
+HyprVim treats terminals differently: it sends them raw Vim keys for motions, and copies and pastes in them with `CTRL+SHIFT`, because `CTRL+C` would interrupt the program that runs there.
+
+A window counts as a terminal when its program is one HyprVim knows, whatever its window class, so `kitty --class my-monitor` is still a terminal. Those programs are Alacritty, Contour, cool-retro-term, Deepin Terminal, foot, Ghostty, GNOME Console, GNOME Terminal, kitty, Konsole, LXTerminal, MATE Terminal, Ptyxis, QTerminal, Rio, urxvt, WezTerm, Xfce Terminal and xterm.
+
+For a terminal that is not one of them, add its window class to `terminal_classes`. The list replaces the built-in classes, so include every class you need. Leaving a class out does not stop a known terminal program from counting.
+
+```lua
+require("lua/plugins/hyprvim").setup({
+  terminal_classes = { "kitty", "foot", "st-256color" },
+})
+```
+
 ### `notifications`
 
 Controls desktop notifications.

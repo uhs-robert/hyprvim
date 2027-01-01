@@ -135,8 +135,9 @@ require("lua/plugins/hyprvim").setup({
 You can manually invoke this script (`scripts/vim-open-editor`) outside of HyprVim.
 
 - `--ext <ext>` - Set the file extension of the scratch file (enables syntax highlighting)
-- `--copy-selected` - Start with the currently selected text
+- `--copy-selected` - Start with the currently selected text. It is copied with `CTRL+C`, or `CTRL+SHIFT+C` in a [terminal](01_Configuration.md#terminal_classes). An editor that copies the current line with nothing selected, as VS Code does, gives that line here, while the keys open an empty file
 - `--insert-mode` - Start the editor in INSERT mode instead of NORMAL mode
+- `--terminal` - Treat the focused window as a terminal. Only needed for one that HyprVim does not recognize by itself, as the script does not read your `terminal_classes`
 
 <!-- Page Nav -->
 <div align=right><a href="05_WhichKey.md"><i><b>>> Next: Go to WhichKey</b></i></a></div>

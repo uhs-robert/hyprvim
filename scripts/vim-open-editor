@@ -19,6 +19,8 @@ if not ok_utils then
   os.exit(1)
 end
 
+local Window = require("hyprvim.hypr.window") ---@class HyprVimWindow
+
 local sq = Utils.sh_escape
 
 --- Runtime configuration populated by CLI argument parsing.
@@ -102,7 +104,9 @@ local function show_help()
   print_br("-i, --insert-mode\n  Start the editor in INSERT mode at end-of-content.")
   print_br("-t, --term <terminal>\n  Terminal emulator to use (uses $TERMINAL if not specified).")
   print_br("-E, --editor <editor>\n  Editor to launch (vim or nvim).")
-  print_br("-T, --terminal\n  Hint that the focused window is a terminal (uses Ctrl+Shift+C to copy).")
+  print_br(
+    "-T, --terminal\n  Treat the focused window as a terminal (uses Ctrl+Shift+C to copy), also one that is not recognized as such."
+  )
   os.exit(0)
 end
 
@@ -280,6 +284,14 @@ local function active_window()
   return address and ("address:0x" .. address)
 end
 
+--- Whether the focused window is a terminal, for a run by hand. The class list of the user's config is not known here.
+--- @return boolean
+local function is_in_terminal()
+  local info = pread("hyprctl activewindow")
+  local class = info:match("\n%s*class: ([^\n]*)")
+  return Window.is_terminal_window(class, tonumber(info:match("\n%s*pid: (%d+)")))
+end
+
 --- Give the focus back to `cfg.window`.
 --- @return boolean  false when that window has closed
 local function focus_window()
@@ -325,6 +337,8 @@ local function main()
   parse_args()
   kill_existing()
   check_deps()
+  -- HyprVim hands over its window, and has said with --terminal what that is.
+  if not cfg.window then cfg.in_terminal = cfg.in_terminal or is_in_terminal() end
   cfg.window = cfg.window or active_window()
 
   local tmpfile = create_tmpfile()

@@ -18,6 +18,47 @@ local TERM_CLASSES = {
   ["org.wezfurlong.wezterm"] = true,
 }
 
+---Terminal programs that own windows, as `/proc/<pid>/comm` names them: the kernel keeps 15 characters. Clients such as
+---footclient and the gnome-terminal command are left out, because their server owns the window.
+---@type table<string, true>
+local TERM_PROGRAMS = {
+  alacritty = true,
+  contour = true,
+  ["cool-retro-term"] = true,
+  ["deepin-terminal"] = true,
+  foot = true,
+  ghostty = true,
+  ["gnome-terminal-"] = true, -- gnome-terminal-server
+  kgx = true,
+  kitty = true,
+  konsole = true,
+  lxterminal = true,
+  ["mate-terminal"] = true,
+  ptyxis = true,
+  qterminal = true,
+  rio = true,
+  urxvt = true,
+  urxvtd = true,
+  ["wezterm-gui"] = true,
+  ["xfce4-terminal"] = true,
+  xterm = true,
+}
+
+---Whether the process is a terminal program. It runs on key presses, so it reads one small file and starts nothing.
+---@param pid integer|nil
+---@return boolean
+local function is_terminal_program(pid)
+  if not pid or pid <= 0 then return false end
+  local file = io.open("/proc/" .. pid .. "/comm", "r")
+  if not file then return false end
+  local name = file:read("*l") or ""
+  file:close()
+  -- Nix runs a wrapped program as `.<name>-wrapped`, of which the 15 characters can cut off the end.
+  local wrapped = name:match("^%.(.+)$")
+  if wrapped then name = wrapped:gsub("%-w[raped]*$", "") end
+  return TERM_PROGRAMS[name] == true
+end
+
 ---Merge config into the window module. Called once at startup.
 ---@param Config { terminal_classes?: string[] }|nil
 function Window.init(Config)
@@ -29,11 +70,18 @@ function Window.init(Config)
   end
 end
 
+---Whether a window is a terminal: by its class, or by its program, which a class of the user's own does not change.
+---Needs no `hl`, so that scripts can ask as well.
+---@param class string|nil
+---@param pid integer|nil
+---@return boolean
+function Window.is_terminal_window(class, pid) return TERM_CLASSES[class] == true or is_terminal_program(pid) end
+
 ---Return true if the currently active window is a terminal emulator.
 ---@return boolean
 function Window.is_terminal()
   local win = hl.get_active_window()
-  return win ~= nil and TERM_CLASSES[win.class] == true
+  return win ~= nil and Window.is_terminal_window(win.class, win.pid)
 end
 
 return Window
