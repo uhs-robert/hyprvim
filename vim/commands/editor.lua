@@ -30,16 +30,23 @@ local function write_text(text)
   local path = Utils.tmp_path("editor-text")
   local file = io.open(path, "w")
   if not file then return nil end
-  file:write(text)
-  file:close()
-  return path
+  -- A full disk can show only at the close.
+  local is_written = file:write(text)
+  local is_closed = file:close()
+  if is_written and is_closed then return path end
+  os.remove(path)
+  return nil
 end
 
----Run the script, from outside any submap so that typing reaches the editor.
+---Whether a mode of HyprVim is on. Not in one of the user's own submaps, and not with none.
+---@return boolean
+local function is_mode_on() return Submap.registry[Submap.active()] ~= nil end
+
+---Run the script. A mode that is on is left first, so that typing reaches the editor.
 ---@param args string[]
 ---@param after_submap string|nil
 local function run_script(args, after_submap)
-  Submap.reset()
+  if is_mode_on() then Submap.reset() end
   local cmd = table.concat(args, " ")
   if after_submap then
     Hypr.cmd_then_dispatch(cmd, string.format('hl.dsp.submap("%s")', after_submap))()
@@ -60,16 +67,19 @@ function Editor.open(opts)
     "--editor", Config.applications.editor,
     "--ext",    ext,
   }
+  -- The script starts later, when another window can have the focus.
+  local source = hl.get_active_window()
+  if source then args[#args + 1] = "--window address:" .. source.address end
   local is_terminal = Window.is_terminal()
   if is_terminal then args[#args + 1] = "--terminal" end
   if opts.insert_mode then args[#args + 1] = "--insert-mode" end
 
   if copy_selected and not is_terminal then
-    return VisualEdit.take_selection(function(selected)
+    return VisualEdit.take_selection(not is_mode_on(), function(selected)
       if selected then
         local path = write_text(selected)
         -- An empty editor would paste over the selection.
-        if not path then return Hypr.normal() end
+        if not path then return is_mode_on() and Hypr.normal() end
         args[#args + 1] = "--from " .. Utils.sh_escape(path)
       end
       run_script(args, opts.after_submap)

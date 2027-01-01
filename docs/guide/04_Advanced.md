@@ -136,7 +136,6 @@ You can manually invoke this script (`scripts/vim-open-editor`) outside of HyprV
 
 - `--ext <ext>` - Set the file extension of the scratch file (enables syntax highlighting)
 - `--copy-selected` - Start with the currently selected text
-- `--from <file>` - Start with the text of a file, which is then removed
 - `--insert-mode` - Start the editor in INSERT mode instead of NORMAL mode
 
 <!-- Page Nav -->
