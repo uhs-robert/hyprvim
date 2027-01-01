@@ -20,7 +20,21 @@ local VS = motion.shortcuts.VISUAL
 local SEL = motion.shortcuts.SELECT
 local function normal() Submap.enter("NORMAL") end
 local function vline() Submap.enter("V-LINE") end
-local function visual() Submap.enter("VISUAL") end
+
+---Return an action for a bind of `mode` that sends keys and then goes to `next_mode`. On key-up Hyprland runs such a bind
+---once more, and an `I` or `A` typed in between has entered INSERT by then.
+---@param mode string
+---@param next_mode string
+---@param action fun()
+---@return fun()
+local function then_enter(mode, next_mode, action)
+  return function()
+    local is_key_up = Submap.current ~= mode
+    action()
+    if not is_key_up then Submap.enter(next_mode) end
+  end
+end
+
 local function cut_lines(return_mode) reg.handle_delete(return_mode, nil, nil, { linewise = true }) end
 local function delete_lines()
   lm.reset()
@@ -53,7 +67,6 @@ local function to_document_edge(extend)
       count.clear()
       reg.clear_pending()
     end
-    vline()
   end
 end
 
@@ -128,7 +141,7 @@ Submap.define({
       { LEADER .. " + n", vim.editor.open_from_submap(),                  "Edit in Vim (Normal)" },
       { LEADER .. " + i", vim.editor.open_from_submap({ insert = true }), "Edit in Vim (Insert)" },
       -- Mode switches
-      { "v", function() lm.reset() send("SHIFT", "HOME") visual() end, "Visual mode" },
+      { "v", then_enter("V-LINE", "VISUAL", function() lm.reset() send("SHIFT", "HOME") end), "Visual mode" },
       -- Motions
       { "j",                    by_count(lm.down),           "Down",           { repeating = true } },
       { "k",                    by_count(lm.up),             "Up",             { repeating = true } },
@@ -191,8 +204,8 @@ Submap.define({
   binds = function()
     local rows = {
     -- stylua: ignore start
-    { "g",         to_document_edge(lm.goto_start), "First line" },
-    { "SHIFT + g", to_document_edge(lm.goto_end),   "Last line"  },
+    { "g",         then_enter("G-VLINE", "V-LINE", to_document_edge(lm.goto_start)), "First line" },
+    { "SHIFT + g", then_enter("G-VLINE", "V-LINE", to_document_edge(lm.goto_end)),   "Last line"  },
     { "s",         surround_lines, "Surround" },
     { "n",         vim.editor.open_from_submap(),                  "Edit in Vim (Normal)" },
     { "i",         vim.editor.open_from_submap({ insert = true }), "Edit in Vim (Insert)" },

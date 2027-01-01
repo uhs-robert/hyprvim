@@ -4,7 +4,11 @@ local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local vim = require("hyprvim.vim") ---@class Vim
 local common = require("hyprvim.keys.submaps.common")
 
-local function visual() Submap.enter("VISUAL") end
+---Back to VISUAL with the motion. On key-up Hyprland runs a bind that sends keys once more, and an `I` or `A` typed in
+---between has entered INSERT by then.
+local function visual()
+  if Submap.current == "G-VISUAL" then Submap.enter("VISUAL") end
+end
 
 Submap.define({
   name = "G-VISUAL",
