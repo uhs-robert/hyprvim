@@ -91,9 +91,10 @@ local function is_in_ranges(code_point, ranges)
   return false
 end
 
+---Whether an arrow press can pass more or less than one of the `caret_steps` in some apps.
 ---@param text string
 ---@return boolean
-local function has_unsure_steps(text)
+function FindChar.has_unsure_steps(text)
   if not utf8.len(text) then return true end
   for _, code_point in utf8.codes(text) do
     if is_in_ranges(code_point, UNSURE_STEPS) then return true end
@@ -514,7 +515,7 @@ local function run(motion, count, is_repeat, operator)
     if is_over then return end
     is_over = true
     local presses, to_edge = FindChar.locate(text, motion, count, is_repeat)
-    local is_edit = operator and is_selected and presses and may_apply() and not has_unsure_steps(text)
+    local is_edit = operator and is_selected and presses and may_apply() and not FindChar.has_unsure_steps(text)
     -- F and T leave the character under the cursor alone, f and t include the one they land on.
     local length = is_edit and (motion.is_backward and presses or presses + 1) or 0
     if length > 0 then return edit(text, length, to_edge, path, is_all) end

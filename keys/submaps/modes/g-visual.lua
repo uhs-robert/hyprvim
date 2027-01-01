@@ -18,6 +18,7 @@ Submap.define({
     { "e",         function() vim.motion.send_sequence(VS.ge) visual() end, "Prev end of word" },
     { "g",         function() vim.motion.send_raw(VS.gg) visual() end, "First line" },
     { "SHIFT + g", function() vim.motion.send_raw(VS.G)  visual() end, "Last line"  },
+    { "s",         vim.surround.ask_for_selection, "Surround" },
     { "n",         vim.editor.open_from_submap(),                  "Edit in Vim (Normal)" },
     { "i",         vim.editor.open_from_submap({ insert = true }), "Edit in Vim (Insert)" },
     table.unpack(common.footer()),

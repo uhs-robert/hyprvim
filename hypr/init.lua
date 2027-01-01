@@ -94,6 +94,13 @@ local function deselect(window)
   hl.dispatch(hl.dsp.send_shortcut({ mods = "", key = "LEFT", window = "address:" .. window }))
 end
 
+-- Bursts with a callback that has not run yet.
+local bursts_under_way = 0
+
+---Whether keys are on their way after which a command will cut or copy.
+---@return boolean
+function Hyprland.is_burst_under_way() return bursts_under_way > 0 end
+
 -- How often NORMAL began by the user's hand, as with Escape. Tells the DELETE of a finished `dd` from one started since.
 local user_normals = 0
 local is_returning = false
@@ -168,8 +175,12 @@ function Hyprland.send_burst(shortcuts, cb, on_drop)
   local drop = on_drop or command.drop
   local has_keys = #parts > 0
   local keys_sent, is_timed_out = false, false
+  local function note_end()
+    if not is_timed_out then bursts_under_way = bursts_under_way - 1 end
+  end
   -- The app handles its keys in order, so whatever `cb` sends needs no wait for the selection.
   local function run()
+    note_end()
     keys_sent = true
     if command.is_in_window() and not is_timed_out then return cb(command) end
     -- The keys went to whichever window has the focus now, not when the user typed the command.
@@ -179,9 +190,11 @@ function Hyprland.send_burst(shortcuts, cb, on_drop)
   -- `cb` may cut or copy, which would hide the last cut from its register.
   require("hyprvim.vim.features.registers").settle(function()
     parts[#parts + 1] = "eval " .. Callback.register(run)
+    bursts_under_way = bursts_under_way + 1
     send()
     hl.timer(function()
       if keys_sent then return end
+      note_end()
       is_timed_out = true
       drop()
     end, { timeout = BURST_TIMEOUT_MS, type = "oneshot" })

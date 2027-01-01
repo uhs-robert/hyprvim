@@ -41,6 +41,11 @@ local function paste_and_save()
   VisualEdit.paste_over({ linewise = true }, true)
 end
 
+local function surround_lines()
+  lm.reset()
+  vim.surround.ask_for_lines()
+end
+
 ---Return an action that extends the selection by [count] lines or paragraphs. Does nothing in a file explorer's text
 ---field: no Up or Down is sent there, and the Home and End around them would undo the selection.
 ---@param extend fun(n: integer)
@@ -105,6 +110,7 @@ Submap.define({
       { "y",         function() lm.reset() reg.handle_yank("CTRL", "c", { collapse = true }) end, "Yank", { repeating = true } },
       { "p",         paste_and_save, "Paste" },
       { "SHIFT + p", paste_lines, "Paste, keep registers", { repeating = true } },
+      { "SHIFT + s", surround_lines, "Surround" },
       -- Normal shortcuts passthrough
       { "CTRL + x", function() send("CTRL", "x") normal() end, "Cut", { repeating = true } },
       { "CTRL + p", function() send("CTRL", "v") normal() end, "Paste", { repeating = true } },
@@ -141,6 +147,7 @@ Submap.define({
     -- stylua: ignore start
     { "g",         function() lm.goto_start() vline() end, "First line" },
     { "SHIFT + g", function() lm.goto_end()   vline() end, "Last line"  },
+    { "s",         surround_lines, "Surround" },
     { "n",         vim.editor.open_from_submap(),                  "Edit in Vim (Normal)" },
     { "i",         vim.editor.open_from_submap({ insert = true }), "Edit in Vim (Insert)" },
       -- stylua: ignore end

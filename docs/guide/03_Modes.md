@@ -19,11 +19,15 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - Press `D` or `X` to delete every line that the selection touches
 - Press `c` to change selection (delete and enter insert)
 - Press `p` to paste over the selection and save the replaced text, or `P` to paste and keep the registers as they are. Both take a count and also work in line-wise visual mode
-- Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `G`, `gn`, and `gi`)
+- Press `S` or `gs` and then a bracket, a quote or `t` to put the selection between delimiters. In line-wise visual mode they get lines of their own
+- Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `G`, `gs`, `gn`, and `gi`)
 - Press `ESC` to return to NORMAL mode
 
 > [!NOTE]
 > `gn` and `gi` send the selected text to Vim/Nvim for editing in NORMAL or INSERT mode, respectively, and return to NORMAL. They work the same in line-wise visual mode. This differs from Vim, where `gn` extends the selection to the next search match. See [Edit Text in Vim/Nvim](04_Advanced.md#%EF%B8%8F-edit-text-in-vimnvim).
+
+> [!NOTE]
+> `S` works as in the vim-surround plugin. Without the plugin Vim's `S` changes the lines. `gs` is HyprVim's own shortcut for `S`, and neither Vim nor the plugin has it in VISUAL. See [Surround](04_Advanced.md#-surround) for the delimiters and the differences from the plugin.
 
 `D` and `X` put the lines in the registers like `dd`. Differences from vim:
 

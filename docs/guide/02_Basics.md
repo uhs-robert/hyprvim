@@ -68,11 +68,12 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 | `G`       | Go to document start (gg)                                 |
 | `SHIFT+G` | Go to document end (G)                                    |
 | `M`       | Show marks list (gm)                                      |
+| `S`       | [Surround](04_Advanced.md#-surround) the word (gs)        |
 | `H`       | Show the [key list](#-the-key-list) (gh)                  |
 | `N`       | Edit in Vim/Nvim, opening in NORMAL mode (gn)             |
 | `I`       | Edit in Vim/Nvim, opening in INSERT mode (gi)             |
 
-Difference from vim: `gh` starts Select mode there. HyprVim has no Select mode and opens the key list instead.
+Differences from vim: `gs` sleeps there, and the vim-surround plugin has no `gs`. In HyprVim it is a shortcut for `ysiw`. `gh` starts Select mode there. HyprVim has no Select mode and opens the key list instead.
 
 `gn` and `gi` differ from Vim, where `gn` selects the next search match and `gi` inserts where INSERT mode was last left. See [Edit Text in Vim/Nvim](04_Advanced.md#%EF%B8%8F-edit-text-in-vimnvim).
 
@@ -132,7 +133,9 @@ Differences from vim:
 - `c` - Change with motion (`cw`, `cc`, `ciw`)
 - `y` - Yank with motion (`yw`, `yy`, `yiw`)
 
-All three also take a character on the line: `dfx`, `ct(`, `yFx`, `d;`. See [Delete, change and yank up to a character](#delete-change-and-yank-up-to-a-character).
+`ys` and a motion put the text between brackets, quotes or tags: `ysiw"`, `yss)`. See [Surround](04_Advanced.md#-surround).
+
+`d`, `c` and `y` also take a character on the line: `dfx`, `ct(`, `yFx`, `d;`. See [Delete, change and yank up to a character](#delete-change-and-yank-up-to-a-character).
 
 ### Text Objects
 
@@ -159,6 +162,8 @@ caw         - Change around word
 yy          - Yank (copy) line
 4yy         - Yank 4 lines
 yiw         - Yank inner word
+ysiw)       - Put the word in parentheses
+yss"        - Put the line in quotes
 ```
 
 ## 📄 Common Edit Actions

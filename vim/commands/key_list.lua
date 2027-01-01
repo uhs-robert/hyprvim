@@ -36,13 +36,17 @@ local SOURCES = {
   { "YANK-INSIDE",                                  from = "YANK",     group = "+Inner",  label = "Inner" },
   { "YANK-AROUND",                                  from = "YANK",     group = "+Around", label = "Around" },
   { "YANK-GOTO",                                    from = "YANK",     group = "+Go" },
+  { "SURROUND",        title = "NORMAL: surround",  from = "YANK",     group = "+Surround" },
+  { "SURROUND-INSIDE",                              from = "SURROUND", group = "+Inner",  label = "Inner" },
+  { "SURROUND-AROUND",                              from = "SURROUND", group = "+Around", label = "Around" },
   { "SET-MARK",        title = "Marks",             from = "NORMAL",   group = "+Set-Mark" },
   { "MARKS",                                        from = "NORMAL",   group = "+Marks" },
   { "DELETE-MARK",                                  from = "DELETE",   group = "+Delete Mark" },
   { "REGISTERS",       title = "Registers",         from = "NORMAL",   group = "+Registers" },
-  -- These two take a typed character, so only a keymap of the user's own has anything to list.
+  -- These three take a typed character, so only a keymap of the user's own has anything to list.
   { "R-CHAR",          title = "Replace character", from = "NORMAL",   group = "+Replace Char" },
   { "F-CHAR",          title = "Find on the line" },
+  { "SURROUND-CHAR",   title = "Surround: delimiter" },
   { "INSERT",          title = "INSERT mode" },
   { "VISUAL",          title = "VISUAL mode" },
   { "G-VISUAL",                                     from = "VISUAL",   group = "+Goto" },

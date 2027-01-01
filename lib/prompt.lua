@@ -38,7 +38,12 @@ local HISTORY_SIZE = 200
 local IPC_TARGET = "hyprvim_prompt"
 local SPEC_VERSION = 1
 
-local TITLES = { ["hyprvim-command"] = "Command", ["hyprvim-find"] = "Find", ["hyprvim-replace"] = "Replace" }
+local TITLES = {
+  ["hyprvim-command"] = "Command",
+  ["hyprvim-find"] = "Find",
+  ["hyprvim-replace"] = "Replace",
+  ["hyprvim-surround"] = "Tag",
+}
 
 ---@return "terminal"|"quickshell"
 function Prompt.frontend()
