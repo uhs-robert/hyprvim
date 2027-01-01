@@ -221,7 +221,7 @@ end
 ---Whether `cb` has to wait for the app to take the pasted text. Most commands send keys, which the app takes in order,
 ---and a wait would let the motion typed next go first. The restore of the user's clipboard and `r` write to it themselves.
 ---@param hold PasteHold
----@param cb fun()
+---@param cb? fun()
 ---@return boolean
 local function must_follow_paste(hold, cb)
   if cb == Clipboard.restore_pre_vim then hold.is_session_over = true end
@@ -229,6 +229,10 @@ local function must_follow_paste(hold, cb)
   local needs_old_clipboard = hold.restore and Registers.get_pending() == "_"
   return hold.is_session_over or hold.is_restoring or needs_old_clipboard or Submap.is_suspended()
 end
+
+---Whether a command that cuts or copies now would wait for a paste before it.
+---@return boolean
+function Registers.must_wait_for_paste() return paste_hold ~= nil and must_follow_paste(paste_hold) end
 
 ---Finish the clipboard work of the last cut or copy, and the save of the user's clipboard, then call `cb`. Needed before
 ---anything else changes the clipboard. Callbacks run in the order they came, which keeps the restore of a session that
