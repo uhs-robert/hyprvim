@@ -114,7 +114,8 @@ end
 ---@return string
 local function typed(prefix, key)
   if prefix == "" then return key end
-  if #key == 1 and not prefix:find("+", 1, true) then return prefix .. key end
+  -- A chord such as CTRL+G takes a space after it; the `+` key itself does not.
+  if #key == 1 and not prefix:find("%u%u%u%+") then return prefix .. key end
   return prefix .. " " .. key
 end
 
@@ -167,7 +168,8 @@ local function table_rows(source, binds, prefix)
     if NAME_ROWS[source[1]] and bind.key == bind.desc and bind.key:match("^[A-Za-z0-9]$") then
       names[bind.key] = true
     else
-      local desc = bind.desc:gsub("^%+", "")
+      -- The `+` that marks a menu goes; a description that is only `+` is the user's own.
+      local desc = bind.desc:gsub("^%+(.)", "%1")
       if source.label then desc = source.label .. " " .. desc:lower() end
       if not keys_of[desc] then
         keys_of[desc] = {}
