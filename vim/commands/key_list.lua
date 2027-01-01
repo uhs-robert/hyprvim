@@ -14,7 +14,7 @@ local GLOBAL_TAG = "HyprVim: "
 ---@class KeyListSource
 ---@field [1] string  submap
 ---@field title? string  starts a section; without one the rows join the section above
----@field from? string  submap whose `group` row opens this one; the source is left out when there is no such row
+---@field from? string  submap whose `group` row opens this one; with no such row it gets a section of its own
 ---@field group? string
 ---@field label? string  put before each description
 
@@ -58,10 +58,6 @@ local SOURCES = {
   { "NAV-SELECT-GOTO",                              from = "NAV-SELECT", group = "+Goto" },
   -- stylua: ignore end
 }
-
--- The row that opens these stays in its parent's table: a mode's keys are not typed after it, and `r` is a command of
--- its own, whatever the user binds in R-CHAR.
-local KEEPS_GROUP_ROW = { ["R-CHAR"] = true, ["NAV-VISUAL"] = true, ["NAV-SELECT"] = true }
 
 local MODIFIERS = { C = "CTRL", A = "ALT", M = "SUPER", S = "SHIFT" }
 local KEY_NAMES = { RET = "RETURN", BS = "BACKSPACE" }
@@ -164,14 +160,13 @@ local NAME_ROWS = {
 ---@param source KeyListSource
 ---@param binds { key: string, desc: string }[]
 ---@param prefix string
----@param opened table<string, true>  group rows that have their own rows further down
 ---@return { [1]: string, [2]: string }[]
-local function table_rows(source, binds, prefix, opened)
+local function table_rows(source, binds, prefix)
   local order, keys_of, names = {}, {}, {}
   for _, bind in ipairs(binds) do
     if NAME_ROWS[source[1]] and bind.key == bind.desc then
       names[bind.key] = true
-    elseif not opened[bind.desc] then
+    else
       local desc = bind.desc:gsub("^%+", "")
       if source.label then desc = source.label .. " " .. desc:lower() end
       if not keys_of[desc] then
@@ -190,42 +185,47 @@ local function table_rows(source, binds, prefix, opened)
   return rows
 end
 
+---What is typed to open a source's menu, by the first key that does.
+---@param source KeyListSource
+---@param binds table<string, { key: string, desc: string }[]>
+---@param prefixes table<string, string>
+---@return string|nil  nil when the user's keymaps leave no key under the menu's name
+local function menu_prefix(source, binds, prefixes)
+  if not source.from then return "" end
+  for _, bind in ipairs(binds[source.from]) do
+    if bind.desc == source.group then return typed(prefixes[source.from], readable(bind.key)) end
+  end
+end
+
 ---@return string markdown
 local function render()
-  local binds, prefixes, opened, shown = {}, {}, {}, {}
+  local binds, prefixes, section_of, shown = {}, {}, {}, {}
+  local function add_section(title)
+    shown[#shown + 1] = { title = title, rows = {} }
+    return shown[#shown]
+  end
 
-  -- Found first, so that a parent's table can leave out the group rows that are expanded.
+  local current
   for _, source in ipairs(SOURCES) do
     local submap = source[1]
     binds[submap] = read_binds(submap)
-    local prefix = ""
-    if source.from then
-      prefix = nil
-      for _, bind in ipairs(prefixes[source.from] and binds[source.from] or {}) do
-        if bind.desc == source.group then
-          prefix = typed(prefixes[source.from], readable(bind.key))
-          break
-        end
-      end
-    end
-    prefixes[submap] = prefix
-    if prefix and source.from and not KEEPS_GROUP_ROW[submap] and #binds[submap] > 0 then
-      opened[source.from] = opened[source.from] or {}
-      opened[source.from][source.group] = true
-    end
-  end
+    local prefix = menu_prefix(source, binds, prefixes)
+    if source.title then current = add_section(source.title) end
 
-  local section
-  for _, source in ipairs(SOURCES) do
-    if source.title then
-      section = { title = source.title, rows = {} }
-      shown[#shown + 1] = section
+    local section = current
+    local parent = section_of[source.from]
+    if not prefix then
+      -- Its keys are then listed as typed inside the menu, and so are those of the menus it opens.
+      section = add_section(source.group:sub(2) .. " menu of " .. parent.title .. ", after the key that opens it")
+      section.is_detached = true
+    elseif parent and parent.is_detached then
+      section = parent
     end
-    local submap = source[1]
-    if prefixes[submap] then
-      for _, row in ipairs(table_rows(source, binds[submap], prefixes[submap], opened[submap] or {})) do
-        section.rows[#section.rows + 1] = row
-      end
+    section_of[submap] = section
+    prefixes[submap] = prefix or ""
+
+    for _, row in ipairs(table_rows(source, binds[submap], prefixes[submap])) do
+      section.rows[#section.rows + 1] = row
     end
   end
 
@@ -234,6 +234,9 @@ local function render()
     "",
     "The keys bound right now, your `keymaps` with a `desc` included. Type a count before a key to repeat it, as in `5j`.",
     "`ESC` leaves a mode or a menu. In NORMAL and NAVIGATE it goes to the app.",
+    "Some keys that repeat a row are not listed. The key that exits HyprVim in NORMAL does so in every mode, and `SPACE`",
+    "or `?` toggles WhichKey in other modes and menus too. After `d`, `c`, `y`, `i` or `a`, a capital `W`, `E`, `B`, `P`,",
+    "`I` or `A` does what the small letter does, except that `cW` does what `ce` does.",
     "`:help` lists the `:` commands. Close this list with `:q`.",
     "",
   }

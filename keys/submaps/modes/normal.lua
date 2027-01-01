@@ -230,22 +230,22 @@ Submap.define({
       { "SHIFT + COMMA",  unindent_line, "Unindent line", { repeating = true } },
 
       -- GUI passthrough / helpers
-      { "tab",         cc(Bind.pass())   },
-      { "SHIFT + tab", cc(Bind.pass())   },
-      { "RETURN",      cc(Bind.pass())   },
-      { "q",           escape_gui },
-      { "CTRL + q",    Submap.switch("NORMAL") },
-      { "CTRL + c",    escape_gui },
-      { "ALT + h",     alt_passthrough("left") },
-      { "ALT + j",     alt_passthrough("down") },
-      { "ALT + k",     alt_passthrough("up") },
-      { "ALT + l",     alt_passthrough("right") },
+      { "tab",         cc(Bind.pass()),          "Tab, to the app"       },
+      { "SHIFT + tab", cc(Bind.pass()),          "Shift+Tab, to the app" },
+      { "RETURN",      cc(Bind.pass()),          "Enter, to the app"     },
+      { "q",           escape_gui,               "Escape, to the app"    },
+      { "CTRL + q",    Submap.switch("NORMAL"),  "Stay in NORMAL"        },
+      { "CTRL + c",    escape_gui,               "Escape, to the app"    },
+      { "ALT + h",     alt_passthrough("left"),  "Alt+Left, to the app"  },
+      { "ALT + j",     alt_passthrough("down"),  "Alt+Down, to the app"  },
+      { "ALT + k",     alt_passthrough("up"),    "Alt+Up, to the app"    },
+      { "ALT + l",     alt_passthrough("right"), "Alt+Right, to the app" },
 
       -- Escape (also reaches the app)
       { "ESCAPE", escape_normal, "Escape" },
 
       -- Global exit from vim mode
-      { LEADER .. " + " .. ACT, vim.exit, nil, Bind.leave_submap_opts() },
+      { LEADER .. " + " .. ACT, vim.exit, "Exit HyprVim", Bind.leave_submap_opts() },
       { LEADER .. " + " .. EXIT, vim.exit, "Exit HyprVim", Bind.leave_submap_opts() },
     }
     -- stylua: ignore end

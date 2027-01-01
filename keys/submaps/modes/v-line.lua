@@ -99,20 +99,20 @@ Submap.define({
       -- Change / delete / yank / paste
       { "c",         function() lm.reset() cut_lines("INSERT") end, "Change" },
       { "SHIFT + x", function() wk.close() lm.reset() cut_lines("NORMAL") end, "Delete lines", { repeating = true } },
-      { "x",         function() lm.reset() cut_lines("NORMAL") end, nil, { repeating = true } },
+      { "x",         function() lm.reset() cut_lines("NORMAL") end, "Delete", { repeating = true } },
       { "d",         function() lm.reset() cut_lines("NORMAL") end, "Delete", { repeating = true } },
       { "SHIFT + d", delete_lines, "Delete" },
       { "y",         function() lm.reset() reg.handle_yank("CTRL", "c", { collapse = true }) end, "Yank", { repeating = true } },
       { "p",         paste_and_save, "Paste" },
       { "SHIFT + p", paste_lines, "Paste, keep registers", { repeating = true } },
       -- Normal shortcuts passthrough
-      { "CTRL + x", function() send("CTRL", "x") normal() end, nil, { repeating = true } },
-      { "CTRL + p", function() send("CTRL", "v") normal() end, nil, { repeating = true } },
-      { "CTRL + v", function() send("CTRL", "v") normal() end, nil, { repeating = true } },
-      { "CTRL + b", function() send("CTRL", "b") end, nil, { repeating = true } },
-      { "CTRL + i", function() send("CTRL", "i") end, nil, { repeating = true } },
-      { "CTRL + u", function() send("CTRL", "u") end, nil, { repeating = true } },
-      { "CTRL + s", function() send("CTRL", "s") end, nil, { repeating = true } },
+      { "CTRL + x", function() send("CTRL", "x") normal() end, "Cut", { repeating = true } },
+      { "CTRL + p", function() send("CTRL", "v") normal() end, "Paste", { repeating = true } },
+      { "CTRL + v", function() send("CTRL", "v") normal() end, "Paste", { repeating = true } },
+      { "CTRL + b", function() send("CTRL", "b") end, "Bold", { repeating = true } },
+      { "CTRL + i", function() send("CTRL", "i") end, "Italic", { repeating = true } },
+      { "CTRL + u", function() send("CTRL", "u") end, "Underline", { repeating = true } },
+      { "CTRL + s", function() send("CTRL", "s") end, "Save", { repeating = true } },
       -- G-VLINE
       { "g",         Submap.switch("G-VLINE"), "+Go Line" },
       -- stylua: ignore end

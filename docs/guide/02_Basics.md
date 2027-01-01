@@ -76,7 +76,7 @@ Difference from vim: `gh` starts Select mode there. HyprVim has no Select mode a
 
 `gh` in NORMAL, or `:help keys`, lists the keys that are bound right now, grouped by mode. It opens read-only in the same window as `:help`: close it with `:q`, and you are back in the app in NORMAL (after `:help keys`, in the mode that you typed it in).
 
-The list is built each time it opens, so it has your [`keymaps`](01_Configuration.md#keymaps) too. A key without a `desc` is left out. The keys that follow `g`, `d`, `c`, `y` and the other keys that open a menu are listed only while the key that opens it keeps its description, such as `+Delete`. Keys that do the same thing share a row. The list needs `jq`.
+The list is built each time it opens, so it has your [`keymaps`](01_Configuration.md#keymaps) too. A key without a `desc` is left out, and so are some that repeat a row, which the top of the list names. The keys of a menu, such as the one behind `d`, are shown after the key whose description names the menu, here `+Delete`. If your keymaps leave no key with that description, they get a heading of their own. Keys that do the same thing share a row. The list needs `jq`.
 
 ## 🔢 Counts
 
