@@ -42,7 +42,7 @@ Built on Hyprland’s native submap system, uses standard GUI application keyboa
 - **🧭 Navigation** - Character (`hjkl`), word (`w/b/e`), line (`0/$`), paragraph (`{}`), page (`Ctrl+d/u`), document (`gg/G`)
 - **✂️ Operators** - Delete (`d`), change (`c`), yank (`y`) with motion and text object support
 - **📝 Text Objects** - Inner/around word (`iw/aw`), inner/around paragraph (`ip/ap`)
-- **🎁 Surround** - Put text in brackets, quotes or tags as vim-surround does (`ysiw"`, `yss)`, `S` in visual mode). `gs` is a shortcut for the word or the selection, where Vim sleeps
+- **🎁 Surround** - Put text in brackets, quotes, tags or function calls as vim-surround does (`ysiw"`, `yss)`, `S` in visual mode). `gs` is a shortcut for the word or the selection, where Vim sleeps
 - **🔢 Count Support** - Repeat motions and operators (e.g., `5j`, `2dd`, `d3w`, `2yiw`)
 - **📌 Marks** - Save and jump to positions across workspaces/monitors (`m{mark}`, `` `{mark} ``, `''` for last window)
 - **📋 Registers** - Multi-clipboard with named (`"a-z`) and special registers (`"0`, `"_`, `"/`)

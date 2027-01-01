@@ -60,6 +60,14 @@ function Surround.tag_delimiters(input)
   return { open = "<" .. tag .. ">", close = "</" .. tag:match("^%S*") .. ">" }
 end
 
+---@param name string
+---@param has_spaces boolean  put a space inside each parenthesis
+---@return Delimiters
+function Surround.function_delimiters(name, has_spaces)
+  local space = has_spaces and " " or ""
+  return { open = name:gsub("%($", "") .. "(" .. space, close = space .. ")" }
+end
+
 ---Put the delimiters on lines of their own, with the indent of the first line, and indent the text by a tab.
 ---@param lines string
 ---@param delimiters Delimiters
@@ -151,7 +159,7 @@ end
 
 ---@param request SurroundRequest
 ---@param delimiters Delimiters
----@param expected? string  the selection as it was before the tag was typed
+---@param expected? string  the selection as it was before the prompt
 local function surround(request, delimiters, expected)
   local from_open = ""
   VisualEdit.transform_selection({
@@ -198,16 +206,44 @@ local function once_focused(request, cb, polls)
   hl.timer(function() once_focused(request, cb, polls - 1) end, { timeout = FOCUS_POLL_MS, type = "oneshot" })
 end
 
+---@class DelimiterPrompt
+---@field label string
+---@field options table  see `Prompt.async`
+---@field delimiters fun(input: string): Delimiters|nil
+
+---@type DelimiterPrompt
+local TAG_PROMPT = {
+  label = "<",
+  options = { wm_class = "hyprvim-surround", submit_char = ">" },
+  delimiters = Surround.tag_delimiters,
+}
+
+---@param has_spaces boolean
+---@return DelimiterPrompt
+local function function_prompt(has_spaces)
+  return {
+    label = "function: ",
+    -- A class of its own keeps the names out of the history of the tags.
+    options = { wm_class = "hyprvim-function" },
+    delimiters = function(name) return Surround.function_delimiters(name, has_spaces) end,
+  }
+end
+
+---The delimiters that take more than one character.
+---@type table<string, DelimiterPrompt>
+local PROMPTS = { t = TAG_PROMPT, ["<"] = TAG_PROMPT, f = function_prompt(false), F = function_prompt(true) }
+
 ---@param request SurroundRequest
+---@param prompt DelimiterPrompt
 ---@param selected? string
-local function prompt_for_tag(request, selected)
+local function open_prompt(request, prompt, selected)
   Hypr.normal()
   Hypr.suspend_vim()
   -- No mode is on until the popup has the focus, and keys typed in that time reach the app. The other prompts wait as long.
   hl.timer(function()
-    Prompt.async("<", { wm_class = "hyprvim-surround", submit_char = ">" }, function(input)
+    Prompt.async(prompt.label, prompt.options, function(input)
       once_focused(request, function()
-        local delimiters = input and Surround.tag_delimiters(input)
+        local delimiters = input and prompt.delimiters(input)
         if not delimiters then return give_up(request) end
         surround(request, delimiters, selected)
       end)
@@ -216,12 +252,13 @@ local function prompt_for_tag(request, selected)
 end
 
 ---@param request SurroundRequest
-local function ask_for_tag(request)
-  if request.selecting_keys then return prompt_for_tag(request) end
+---@param prompt DelimiterPrompt
+local function ask_in_prompt(request, prompt)
+  if request.selecting_keys then return open_prompt(request, prompt) end
   -- Some apps drop the selection when the prompt takes the focus, so it is read before and compared after.
   VisualEdit.take_selection(false, function(selected)
     if not selected then return give_up() end
-    prompt_for_tag(request, selected)
+    open_prompt(request, prompt, selected)
   end)
 end
 
@@ -235,7 +272,7 @@ function Surround.take(char)
   local window = hl.get_active_window()
   if not window or window.address ~= request.address then return give_up() end
   if Window.is_terminal() or Submap.is_in_explorer_field() then return give_up(request) end
-  if char == "t" or char == "<" then return ask_for_tag(request) end
+  if PROMPTS[char] then return ask_in_prompt(request, PROMPTS[char]) end
   local delimiters = Surround.delimiters(char)
   if not delimiters then return give_up(request) end
   surround(request, delimiters)

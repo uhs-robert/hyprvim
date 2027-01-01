@@ -43,6 +43,7 @@ local TITLES = {
   ["hyprvim-find"] = "Find",
   ["hyprvim-replace"] = "Replace",
   ["hyprvim-surround"] = "Tag",
+  ["hyprvim-function"] = "Function",
 }
 
 ---@return "terminal"|"quickshell"
