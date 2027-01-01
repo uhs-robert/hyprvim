@@ -2,8 +2,10 @@
 -- Window rules for HyprVim floating windows.
 
 local function setup()
-  -- prompt bar: full-width bottom bar for replace/command/find/tag input
-  for _, class in ipairs({ "hyprvim-command", "hyprvim-replace", "hyprvim-find", "hyprvim-surround", "hyprvim-prompt" }) do
+  -- prompt bar: full-width bottom bar for replace/command/find/tag/function input
+  local prompts = { "command", "replace", "find", "surround", "function", "prompt" }
+  for _, prompt in ipairs(prompts) do
+    local class = "hyprvim-" .. prompt
     hl.window_rule({
       name = class,
       match = { class = "^" .. class .. "$" },

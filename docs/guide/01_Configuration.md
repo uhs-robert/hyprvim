@@ -86,7 +86,7 @@ Controls desktop notifications.
 
 ### `prompt`
 
-Controls the prompt bar used by `:`, `/`, `?`, `R` and the tag of a [surround](04_Advanced.md#-surround).
+Controls the prompt bar used by `:`, `/`, `?`, `R` and the tag or function name of a [surround](04_Advanced.md#-surround).
 
 - `frontend = "terminal"` (default) opens the bar in your terminal. `frontend = "quickshell"` hands it to your running Quickshell config over IPC, through `which_key.quickshell_ipc`, and falls back to the terminal when no instance answers. See [Quickshell Prompt](03_Modes.md#-quickshell-prompt)
 - `completion_menu = true` opens an [fzf](https://github.com/junegunn/fzf) menu listing every command with its description; the bar grows for the menu and shrinks back on selection. A second `Tab` completes arguments, listing live workspaces and monitors where they apply and showing the accepted values otherwise

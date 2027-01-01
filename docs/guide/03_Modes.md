@@ -19,7 +19,7 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - Press `D` or `X` to delete every line that the selection touches
 - Press `c` to change selection (delete and enter insert)
 - Press `p` to paste over the selection and save the replaced text, or `P` to paste and keep the registers as they are. Both take a count and also work in line-wise visual mode
-- Press `S` or `gs` and then a bracket, a quote or `t` to put the selection between delimiters. In line-wise visual mode they get lines of their own
+- Press `S` or `gs` and then a bracket, a quote, `t` for a tag or `f` for a function call to put the selection between delimiters. In line-wise visual mode they get lines of their own
 - Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `G`, `gs`, `gn`, and `gi`)
 - Press `ESC` to return to NORMAL mode
 
@@ -369,7 +369,7 @@ The spec is written to `$XDG_RUNTIME_DIR/hyprvim/tmp/` before each `open` and re
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `version`      | Spec format version, bumped on incompatible changes                                                                                                                                                                |
 | `kind`         | `input` for a prompt, `output` for `:!cmd` output                                                                                                                                                                  |
-| `title`        | `Command`, `Find`, `Replace`, `Tag`, `Shell` or `Prompt`                                                                                                                                                           |
+| `title`        | `Command`, `Find`, `Replace`, `Tag`, `Function`, `Shell` or `Prompt`                                                                                                                                               |
 | `label`        | Prompt text drawn before the line, e.g. `:` or `Log out? [y/N] `                                                                                                                                                   |
 | `text`         | Initial line; for `output`, the command that ran                                                                                                                                                                   |
 | `chain`        | Complete only the command after the last `\|`, as the line may chain several                                                                                                                                       |
