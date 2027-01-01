@@ -1,13 +1,15 @@
 -- vim/commands/editor.lua
 -- Delegate to scripts/vim-open-editor via a non-blocking exec dispatch.
--- All clipboard I/O and process management happens in the script subprocess,
--- not in the compositor Lua thread.
+-- The selection is read here, where an edit can tell it from none. A terminal is left to the script, which copies with
+-- the terminal's own key. The paste and the process management happen in the script subprocess.
 
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local Config = require("hyprvim.config") ---@class HyprVimConfigModule
 local Window = require("hyprvim.hypr.window") ---@class HyprVimWindow
 local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local Count = require("hyprvim.vim.lib.count") ---@class VimCount
+local Utils = require("hyprvim.lib.utils") ---@class HyprVimUtils
+local VisualEdit = require("hyprvim.vim.features.visual") ---@class VisualEdit
 
 --- @class EditorModule
 local Editor = {}
@@ -21,8 +23,32 @@ local SCRIPT = _dir .. "../../scripts/vim-open-editor"
 ---@field ext         string|nil   file extension for syntax highlighting (e.g. "md", "py")
 ---@field after_submap string|nil  if set, dispatch to this submap once the editor exits
 
----Open a floating terminal editor on a scratch file.
----Delegates entirely to vim-open-editor; no blocking I/O in the compositor thread.
+---Write the text for the editor to a file that the script reads and removes.
+---@param text string
+---@return string|nil  nil when it cannot be written
+local function write_text(text)
+  local path = Utils.tmp_path("editor-text")
+  local file = io.open(path, "w")
+  if not file then return nil end
+  file:write(text)
+  file:close()
+  return path
+end
+
+---Run the script, from outside any submap so that typing reaches the editor.
+---@param args string[]
+---@param after_submap string|nil
+local function run_script(args, after_submap)
+  Submap.reset()
+  local cmd = table.concat(args, " ")
+  if after_submap then
+    Hypr.cmd_then_dispatch(cmd, string.format('hl.dsp.submap("%s")', after_submap))()
+  else
+    Hypr.exec(cmd)
+  end
+end
+
+---Open a floating terminal editor on a scratch file, which vim-open-editor pastes back once saved.
 ---@param opts EditorOpenOpts|nil
 function Editor.open(opts)
   opts = opts or {}
@@ -34,25 +60,32 @@ function Editor.open(opts)
     "--editor", Config.applications.editor,
     "--ext",    ext,
   }
-  if Window.is_terminal() then args[#args + 1] = "--terminal" end
-  if copy_selected then args[#args + 1] = "--copy-selected" end
+  local is_terminal = Window.is_terminal()
+  if is_terminal then args[#args + 1] = "--terminal" end
   if opts.insert_mode then args[#args + 1] = "--insert-mode" end
-  local cmd = table.concat(args, " ")
-  if opts.after_submap then
-    Hypr.cmd_then_dispatch(cmd, string.format('hl.dsp.submap("%s")', opts.after_submap))()
-  else
-    Hypr.exec(cmd)
+
+  if copy_selected and not is_terminal then
+    return VisualEdit.take_selection(function(selected)
+      if selected then
+        local path = write_text(selected)
+        -- An empty editor would paste over the selection.
+        if not path then return Hypr.normal() end
+        args[#args + 1] = "--from " .. Utils.sh_escape(path)
+      end
+      run_script(args, opts.after_submap)
+    end)
   end
+  if copy_selected then args[#args + 1] = "--copy-selected" end
+  run_script(args, opts.after_submap)
 end
 
----Build a bind action that resets the submap and opens the editor on the
----current selection, returning to NORMAL when it exits.
+---Build a bind action that opens the editor on the current selection,
+---returning to NORMAL when it exits.
 ---@param opts { insert?: boolean }|nil
 ---@return fun()
 function Editor.open_from_submap(opts)
   return function()
     Count.clear()
-    Submap.reset()
     Editor.open({ copy_selected = true, insert_mode = (opts and opts.insert) or false, after_submap = "NORMAL" })
   end
 end

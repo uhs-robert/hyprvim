@@ -24,6 +24,8 @@ local sq = Utils.sh_escape
 --- Runtime configuration populated by CLI argument parsing.
 --- @class Cfg
 --- @field copy_sel boolean Pre-fill the scratch file with the current selection
+--- @field from string|nil File whose text pre-fills the scratch file; it is removed
+--- @field window string|nil Selector of the window that gets the text back
 --- @field insert_mode boolean Open the editor in INSERT mode at end-of-content
 --- @field in_terminal boolean Active window is a terminal (uses Ctrl+Shift+C to copy)
 --- @field ext string|nil File extension for the scratch file (e.g. "md")
@@ -58,15 +60,16 @@ end
 --- @param cmd string
 local function run(cmd) os.execute(cmd) end
 
---- Send a shortcut to the active window via hyprctl dispatch.
+--- Send a shortcut to `cfg.window`, or to the active window, via hyprctl dispatch.
 --- @param mods string  e.g. "CTRL" or "CTRL SHIFT"
 --- @param key string   e.g. "C", "V"
 local function send_shortcut(mods, key)
   run(
     string.format(
-      "hyprctl dispatch 'hl.dsp.send_shortcut({mods=[[%s]],key=[[%s]],window=[[activewindow]]})'",
+      "hyprctl dispatch 'hl.dsp.send_shortcut({mods=[[%s]],key=[[%s]],window=[[%s]]})'",
       mods,
-      key
+      key,
+      cfg.window or "activewindow"
     )
   )
 end
@@ -96,6 +99,7 @@ local function show_help()
   print_br("Editor: " .. cfg.editor .. " (set via $EDITOR, defaults to nvim)")
   print_br("-e, --ext <ext>\n  Set file extension for the scratch file (e.g. --ext md).")
   print_br("-s, --copy-selected\n  Copy the currently selected text and start editing it.")
+  print_br("-f, --from <file>\n  Start with the text of the file, and remove the file.")
   print_br("-i, --insert-mode\n  Start the editor in INSERT mode at end-of-content.")
   print_br("-t, --term <terminal>\n  Terminal emulator to use (uses $TERMINAL if not specified).")
   print_br("-E, --editor <editor>\n  Editor to launch (vim or nvim).")
@@ -116,6 +120,10 @@ local function parse_args()
       cfg.insert_mode = true
     elseif a == "--terminal" or a == "-T" then
       cfg.in_terminal = true
+    elseif a == "--from" or a == "-f" then
+      i = i + 1
+      if not arg[i] then die(a .. " requires a value") end
+      cfg.from = arg[i]
     elseif a == "--ext" or a == "-e" then
       i = i + 1
       if not arg[i] or arg[i]:sub(1, 1) == "-" then die(a .. " requires a value") end
@@ -186,40 +194,64 @@ local function wl_write(content, flags)
   end
 end
 
---- Pre-fill `tmpfile` with the current selection.
---- Tries the primary selection first (highlight without clipboard side-effects).
---- Falls back to sending Ctrl+C (or Ctrl+Shift+C in terminals) and reading the clipboard.
+--- Save the clipboard to a file, as bytes, so that an image stays one.
+--- @return fun() restore  puts it back, or empties the clipboard if there was nothing on it
+local function save_clipboard()
+  run("mkdir -p " .. sq(cfg.tmpdir))
+  local path = cfg.tmpdir .. "/clipboard-" .. os.time()
+  -- Without a type, wl-paste takes the text of an image that a browser has copied.
+  local image = pread("wl-paste --list-types"):match("image/[%w.+-]+")
+  local type_flag = image and ("--type " .. sq(image)) or ""
+  local is_saved = os.execute(string.format("umask 077; wl-paste --no-newline %s >%s 2>/dev/null", type_flag, sq(path)))
+
+  return function()
+    if is_saved then
+      -- wl-copy cannot guess the type of a single byte.
+      if not image and pread("stat -c %s " .. sq(path)) == "1" then type_flag = "--type text/plain" end
+      run(string.format("wl-copy %s <%s", type_flag, sq(path)))
+    else
+      run("wl-copy --clear")
+    end
+    os.remove(path)
+  end
+end
+
+--- Pre-fill `tmpfile` with the current selection, by sending Ctrl+C (Ctrl+Shift+C in terminals).
+--- The primary selection is not read: it keeps the last selection after that is gone, also one of another window.
 --- Restores the clipboard to its pre-call state afterwards.
 --- @param tmpfile string
 local function copy_selected(tmpfile)
-  local last_clip = pread("wl-paste --no-newline")
-  -- Primary selection (populated by highlight, no clipboard side effects)
-  local selected = pread("wl-paste -p --no-newline")
+  local restore_clipboard = save_clipboard()
+  run("wl-copy --clear")
+  send_shortcut(cfg.in_terminal and "CTRL SHIFT" or "CTRL", "C")
+  run("sleep 0.3")
+  run("wl-paste --no-newline >" .. sq(tmpfile) .. " 2>/dev/null")
+  restore_clipboard()
+end
 
-  if selected == "" then
-    run("wl-copy --clear")
-    if cfg.in_terminal then
-      send_shortcut("CTRL SHIFT", "C")
-    else
-      send_shortcut("CTRL", "C")
-    end
-    run("sleep 0.3")
-    selected = pread("wl-paste --no-newline")
-  end
+--- Pre-fill `tmpfile` with the text of the --from file.
+--- @param text string|nil
+--- @param tmpfile string
+local function write_scratch(text, tmpfile)
+  if not text then return end
+  local f = io.open(tmpfile, "w")
+  if not f then die("Could not write tmpfile: " .. tmpfile) end
+  ---@cast f file*
+  f:write(text)
+  f:close()
+end
 
-  if selected ~= "" then
-    local f = io.open(tmpfile, "w")
-    if f then
-      f:write(selected)
-      f:close()
-    end
-  end
-
-  if last_clip ~= "" then
-    wl_write(last_clip)
-  else
-    run("wl-copy --clear")
-  end
+--- Read and remove the file given with --from.
+--- @return string|nil
+local function take_from_file()
+  if not cfg.from then return nil end
+  local f = io.open(cfg.from, "r")
+  if not f then die("Could not read " .. cfg.from) end
+  ---@cast f file*
+  local text = f:read("*a")
+  f:close()
+  os.remove(cfg.from)
+  return text
 end
 
 --- Build the terminal launch prefix for the configured terminal.
@@ -248,44 +280,73 @@ local function launch_editor(tmpfile)
   run(cmd)
 end
 
---- Paste the contents of `tmpfile` back to the previously focused window via Ctrl+V.
---- Saves the current clipboard before pasting and restores it afterwards.
+--- Selector of the focused window.
+--- @return string|nil
+local function active_window()
+  local address = pread("hyprctl activewindow"):match("^Window (%x+)")
+  return address and ("address:0x" .. address)
+end
+
+--- Give the focus back to `cfg.window`.
+--- @return boolean  false when that window has closed
+local function focus_window()
+  if not cfg.window or active_window() == cfg.window then return true end
+  local heading = "Window " .. cfg.window:gsub("^address:0x", "") .. " "
+  if not pread("hyprctl clients"):find(heading, 1, true) then return false end
+  run(string.format("hyprctl dispatch 'hl.dsp.focus({window=[[%s]]})'", cfg.window))
+  run("sleep 0.1")
+  return true
+end
+
+--- Paste the contents of `tmpfile` into the window the editor was opened from, and restore the clipboard afterwards.
 --- Does nothing if the file is empty or contains only newlines.
 --- @param tmpfile string
+--- @return boolean  false when the text could not be pasted, so that the file is its only copy
 local function paste_content(tmpfile)
   local f = io.open(tmpfile, "r")
-  if not f then return end
+  if not f then return true end
   -- Editors and format-on-save hooks append trailing newlines; so strip them all.
   local text = f:read("*a"):gsub("\n+$", "")
   f:close()
 
-  if text == "" then return end
+  if text == "" then return true end
 
-  local before = pread("wl-paste --no-newline")
-  wl_write(text, "-n")
+  if not focus_window() then
+    local message = "HyprVim: the window has closed. Your text is in " .. tmpfile
+    run("hyprctl notify -1 10000 0 " .. sq(message))
+    return false
+  end
+
+  local restore_clipboard = save_clipboard()
+  wl_write(text, #text == 1 and "-n --type text/plain" or "-n")
   run("sleep 0.2")
-  send_shortcut("CTRL", "V")
-  run("sleep 0.1")
-  if before ~= "" then wl_write(before, "-n") end
+  send_shortcut(cfg.in_terminal and "CTRL SHIFT" or "CTRL", "V")
+  -- The app takes the text a moment after the key.
+  run("sleep 0.2")
+  restore_clipboard()
+  return true
 end
 
 --- Entry point: parse args, validate environment, open editor, paste result.
 local function main()
   parse_args()
+  -- Before anything can end the script and leave the file behind.
+  local from_text = take_from_file()
   kill_existing()
   check_deps()
+  cfg.window = active_window()
 
   local tmpfile = create_tmpfile()
 
+  write_scratch(from_text, tmpfile)
   if cfg.copy_sel then copy_selected(tmpfile) end
 
   local mtime_before = get_mtime(tmpfile)
   launch_editor(tmpfile)
   local mtime_after = get_mtime(tmpfile)
 
-  if mtime_after > mtime_before then paste_content(tmpfile) end
-
-  os.remove(tmpfile)
+  local can_discard = mtime_after <= mtime_before or paste_content(tmpfile)
+  if can_discard then os.remove(tmpfile) end
 end
 
 main()

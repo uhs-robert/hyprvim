@@ -43,6 +43,7 @@ end
 --- @class CopyOptions
 --- @field previous_path? string  file that gets what is on the clipboard, which the copy replaces. If that cannot be read within the time limit, there is no file and nothing is copied
 --- @field extra_ms? integer  more time for the app
+--- @field keeps_image? boolean  put an image in `previous_path`, also when a text comes with it, as with one copied in a browser
 --- @field with_primary? boolean  compare the text with the primary selection as it was before the copy
 
 --- @class CopyResult
@@ -99,7 +100,9 @@ function Visual.copy_selection(window, may_copy, cb, opts)
   end
   if opts.previous_path then
     local path = Utils.sh_escape(opts.previous_path)
-    local save = string.format("timeout %s wl-paste --no-newline 2>/dev/null >%s", COPY_TIMEOUT_S, path)
+    local type_flag = opts.keeps_image and '${image:+--type "$image"}' or ""
+    local save = string.format("timeout %s wl-paste --no-newline %s 2>/dev/null >%s", COPY_TIMEOUT_S, type_flag, path)
+    if opts.keeps_image then save = "image=$(wl-paste --list-types 2>/dev/null | grep -m1 '^image/'); " .. save end
     -- 124: timeout has stopped it. An empty clipboard is an error of another number.
     command = string.format("%s; if [ $? -eq 124 ]; then rm -f %s; else %s; fi", save, path, command)
   end
@@ -231,17 +234,19 @@ end
 ---Copy the selection for an edit that has just begun.
 ---@param edit SelectionEdit
 ---@param cb fun(text: string|nil, result: CopyResult)
----@param with_primary? boolean
-local function read_selection(edit, cb, with_primary)
+---@param opts? CopyOptions  `previous_path` is set here
+local function read_selection(edit, cb, opts)
   -- The copy would hide the last cut from its register.
   Registers.settle_for_write(function()
     if not edit.may_go_on() then return edit.give_up() end
     edit.release_clipboard = Registers.hold_clipboard()
     local previous_path = Utils.tmp_path("clip")
+    opts = opts or {}
+    opts.previous_path = previous_path
     Visual.copy_selection(edit.window, edit.may_go_on, function(text, result)
       edit.previous = take_file(previous_path)
       cb(text, result)
-    end, { previous_path = previous_path, with_primary = with_primary })
+    end, opts)
   end)
 end
 
@@ -381,6 +386,40 @@ local function tell_selection(edit, text, has_moved, is_primary, cb)
   end)
 end
 
+---Read the selection for work outside this window, and leave the clipboard as it was. Not for a terminal, see
+---`Visual.delete_lines`. Nothing happens if the app hands over only a part of the text.
+---@param cb fun(selected: string|nil)  nil when nothing is selected, or the app gives no text
+function Visual.take_selection(cb)
+  local edit = Visual.begin_edit(true)
+  if not edit then return end
+
+  ---@param selected string|nil
+  local function finish(selected)
+    local function done()
+      if not edit.may_go_on() then return edit.give_up() end
+      -- The caller leaves the mode, which must not let go of the text that it is going to replace.
+      running = nil
+      edit.release_clipboard()
+      cb(selected)
+    end
+    if not edit.previous then return done() end
+    Clipboard.write(edit.previous, nil, done)
+  end
+
+  read_selection(edit, function(text, result)
+    if not (text or result.is_empty) or not edit.may_go_on() then return edit.give_up() end
+    if not text then return finish() end
+    -- `has_moved` is false so that it probes: a wrong "nothing selected" costs more here than the probe.
+    tell_selection(
+      edit,
+      text,
+      false,
+      result.is_primary == true,
+      function(is_selection) finish(is_selection and text or nil) end
+    )
+  end, { with_primary = true, keeps_image = true })
+end
+
 ---Paste over the selection and save the text that goes, as `p` does. Not for a terminal, see `Visual.delete_lines`.
 ---The paste is one key, so one undo brings the selection back. The text that goes is copied before, and nothing changes
 ---if the app hands over only a part of it. If it copies nothing, the text is pasted and nothing is saved.
@@ -429,7 +468,7 @@ function Visual.paste_over(kind, has_moved)
         function(is_selection) replace(content, is_selection and text or nil) end
       )
     end)
-  end, true)
+  end, { with_primary = true })
 end
 
 return Visual
