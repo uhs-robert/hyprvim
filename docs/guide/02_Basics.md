@@ -69,8 +69,12 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 | `SHIFT+G` | Go to document end (G)                                    |
 | `M`       | Show marks list (gm)                                      |
 | `H`       | Show the [key list](#-the-key-list) (gh)                  |
+| `N`       | Edit in Vim/Nvim, opening in NORMAL mode (gn)             |
+| `I`       | Edit in Vim/Nvim, opening in INSERT mode (gi)             |
 
 Difference from vim: `gh` starts Select mode there. HyprVim has no Select mode and opens the key list instead.
+
+`gn` and `gi` differ from Vim, where `gn` selects the next search match and `gi` inserts where INSERT mode was last left. See [Edit Text in Vim/Nvim](04_Advanced.md#%EF%B8%8F-edit-text-in-vimnvim).
 
 ## ❓ The Key List
 
