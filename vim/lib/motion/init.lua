@@ -25,10 +25,10 @@ local LARGEST_COUNT = 1000
 local function send_from_callback(keys, is_visual)
   local command = Hypr.begin_command()
   local call = Callback.register(function()
-    -- Escape out of VISUAL came first, and the keys would leave text selected in NORMAL. No other change of mode may
-    -- drop them: an `i` typed right behind the motion would lose it.
-    local would_leave_selection = is_visual and Submap.current == "NORMAL"
-    if command.is_in_window() and not would_leave_selection then Hypr.send_all(keys) end
+    -- A selection made after VISUAL was left would be typed over: by the next letter in INSERT or outside vim mode, by
+    -- the next edit in NORMAL. Keys that only move go whatever the mode, or an `i` right behind them would lose them.
+    local is_selection_stranded = is_visual and (Submap.current == "NORMAL" or Submap.kind(Submap.current) ~= "text")
+    if command.is_in_window() and not is_selection_stranded then Hypr.send_all(keys) end
   end)
   hl.dispatch(hl.dsp.exec_cmd("hyprctl eval " .. sh_escape(call)))
 end
