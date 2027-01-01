@@ -164,7 +164,7 @@ local NAME_ROWS = {
 local function table_rows(source, binds, prefix)
   local order, keys_of, names = {}, {}, {}
   for _, bind in ipairs(binds) do
-    if NAME_ROWS[source[1]] and bind.key == bind.desc then
+    if NAME_ROWS[source[1]] and bind.key == bind.desc and bind.key:match("^[A-Za-z0-9]$") then
       names[bind.key] = true
     else
       local desc = bind.desc:gsub("^%+", "")
