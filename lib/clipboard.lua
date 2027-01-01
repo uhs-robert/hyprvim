@@ -15,11 +15,11 @@ function Clipboard.pre_vim_path() return require("hyprvim.config").state_dir .. 
 local COMMAND_TIMEOUT_MS = 1000
 
 ---Run a shell command, then call `cb` once: when it has ended, or at the time limit.
----@param command string
----@param cb fun()
+---@param command string  can set the shell variable `answer` to a Lua value
+---@param cb fun(answer: any)  nil when the command sets none or has not ended
 local function run_then(command, cb)
-  local call, name = Callback.register(cb)
-  Hypr.exec(("%s; hyprctl eval '%s'"):format(command, call))
+  local _, name = Callback.register(cb)
+  Hypr.exec(('answer=; %s; hyprctl eval "%s($answer)"'):format(command, name))
   hl.timer(function()
     -- Gone once it has run.
     if _G[name] then _G[name]() end
@@ -102,13 +102,16 @@ function Clipboard.holds(text, cb)
   if not file then return cb(false) end
   file:write(text)
   file:close()
-  local quoted = Utils.sh_escape(path)
-  -- The file goes when the clipboard holds something else.
-  local command = ("timeout 0.3 wl-paste --type text --no-newline 2>/dev/null | cmp -s - %s || rm -f %s"):format(
-    quoted,
-    quoted
+  local expected, held = Utils.sh_escape(path), Utils.sh_escape(path .. "-held")
+  -- Not a pipe into `cmp`, which would hide that the time limit has stopped wl-paste.
+  local command = ("timeout 0.3 wl-paste --type text --no-newline 2>/dev/null >%s && cmp -s %s %s && answer=true; rm -f %s %s"):format(
+    held,
+    held,
+    expected,
+    held,
+    expected
   )
-  run_then(command, function() cb(os.remove(path) ~= nil) end)
+  run_then(command, function(is_same) cb(is_same == true) end)
 end
 
 -- Bumped to void a save that is still waiting for wl-paste.
