@@ -18,6 +18,7 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - Press `d` to delete selection
 - Press `D` or `X` to delete every line that the selection touches
 - Press `c` to change selection (delete and enter insert)
+- Press `I` to insert at the start of the first selected line, or `A` to insert after the selection. In line-wise visual mode `A` inserts at the end of the last selected line
 - Press `p` to paste over the selection and save the replaced text, or `P` to paste and keep the registers as they are. Both take a count and also work in line-wise visual mode
 - Press `S` or `gs` and then a bracket, a quote, `t` for a tag or `f` for a function call to put the selection between delimiters. In line-wise visual mode they get lines of their own
 - Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `G`, `gs`, `gn`, and `gi`). `gg`, `G` and `ge` take a [count](02_Basics.md#-counts)
@@ -28,6 +29,18 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 
 > [!NOTE]
 > `S` works as in the vim-surround plugin. Without the plugin Vim's `S` changes the lines. `gs` is HyprVim's own shortcut for `S`, and neither Vim nor the plugin has it in VISUAL. See [Surround](04_Advanced.md#-surround) for the delimiters and the differences from the plugin.
+
+Differences from Vim for `I` and `A`:
+
+- On a selection made backward, `I` still goes to the start of the first selected line and `A` to the end of the selection. Vim mostly follows the cursor
+- In line-wise visual mode `A` always appends at the end of the last line. Vim appends after the column of the cursor
+- `v3I` inserts the text once. Vim inserts it three times
+- `vA` with the cursor at the end of a line or on an empty line starts on the next line, as `a` does in NORMAL. `vI` on an empty first line also starts on the next line
+- If the motions leave nothing selected on an empty line, as with `vjk`, `I` can start a line up and `A` a line down. The same goes for motions that cannot move: up from an empty first line, or down from an empty last line
+- On wrapped text in a browser, after `V`, `k`, `j`, which selects up a row and back down, both can be one row off
+- In Firefox both can start on the line above when the selection begins or ends on an empty line ([#66](https://github.com/uhs-robert/hyprvim/issues/66))
+- In LibreOffice Writer both can land a character or a line off, because its arrow keys do not collapse a selection to its edge
+- After you select several lines with the mouse and press `v`, `V`, `I` goes to the line of the cursor
 
 `D` and `X` put the lines in the registers like `dd`. Differences from vim:
 
