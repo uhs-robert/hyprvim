@@ -128,12 +128,14 @@ Differences from Vim and the plugin:
 
 - `gs` is HyprVim's own. In Vim's NORMAL it sleeps for a second, and the plugin does not have it
 - `ys` takes only the motions in the table. `b`, `0`, `f`, `t`, paragraphs and the others are left out, and so are `yS` and `gS`. The plugin's `ds` and `cs`, which delete and change delimiters, are not there either
+- `S` and `gs` in VISUAL do nothing before you move, like `D` and `p`. In Vim the character under the cursor is selected then
 - The cursor ends on the opening delimiter only when the text is on one line. After text over several lines, and after text with Hebrew, Arabic, Hindi or a related script, it is behind the closing one
 - In Firefox the cursor stops one character further right for each row that wrapped text on one line goes on to
 - The text is pasted back as plain text, so bold, links and other formatting of it are lost
 - The plugin's `l`, `f`, `F`, `T`, `p` and `s`, and a space before the delimiter, do nothing here. `\` and `:` go on both sides like other punctuation, while the plugin asks for a LaTeX environment or puts a `:` only in front
 - `ys` also leaves blanks at the start of the text outside, as `yss` does. The plugin does that only at the end. `S` keeps all blanks inside, and in LibreOffice Writer and Qt apps `w` and `e` select the blank after the word too
 - `ys` does nothing when the text has Hebrew or Arabic in it and blanks at its end
+- In line-wise visual mode the lines are indented by a tab. The plugin follows Vim's indent settings, of which a tab is the default
 - A line is a row on screen, so `yss` and line-wise visual mode take a row of wrapped text
 - If the last of the lines is empty it stays below the closing delimiter. In the plugin that takes its place
 
@@ -141,7 +143,7 @@ How it works, and what follows from that:
 
 - HyprVim copies the text and pastes it back with the delimiters. Keys typed meanwhile are ignored. That is about 0.2 seconds, 0.4 when nothing is selected, and longer on a busy machine. `ESC` before the paste cancels it
 - Your clipboard is back 0.2 seconds after the paste, text and images alike. Copied files come back only as their paths, and text only without its formatting. A `p`, or another surround, typed in that time waits for it. So does a command such as `dd` that is typed just as the clipboard comes back, and keys typed right after it are ignored
-- If the app does not hand over the whole text within 0.3 seconds, or you go to another window, nothing changes
+- If the app does not hand over the whole text within 0.3 seconds, or you go to another window, the text stays as it is. An app that answers later still puts the selected text on the clipboard, in place of what you had there
 - An app that hangs for more than 0.1 seconds right at the paste can put the text next to the old one, or paste what was on your clipboard before. If another program copies something at that very moment, the app can paste that instead. One undo brings the text back
 - When you type a tag for a selection, the popup has the focus. If the app drops or changes the selection then, nothing changes. If another window has the focus once the popup closes, nothing changes either, and vim mode ends, so that your typing reaches that window
 - In a terminal, and in the text fields of a file explorer, nothing happens
