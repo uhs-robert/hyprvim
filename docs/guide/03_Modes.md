@@ -206,6 +206,8 @@ Press `:` from NORMAL or NAVIGATE mode to enter COMMAND mode.
 
 Command mode provides powerful window management, workspace navigation, and system control.
 
+`:help` lists the commands, and `:help <command>` jumps to one. `:help keys` lists the keys that are bound, as [`gh`](02_Basics.md#-the-key-list) does.
+
 Separate commands with `|` to run several at once, e.g. `:float on | center | opacity 0.9`. They run in order and stop at the first that fails; write `\|` for a literal pipe. Shell (`:!`, `:silent !`) and substitute (`:%s/`) lines are never split.
 
 `:!cmd` runs a shell command and shows what it printed, and `:silent !cmd` launches it detached without showing anything, e.g. `:silent !firefox`. Tab after `!` completes command names from your `$PATH`.

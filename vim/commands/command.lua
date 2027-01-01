@@ -10,6 +10,7 @@ local Callback = require("hyprvim.lib.callback") ---@class Callback
 local Command = {} --- @class Command
 
 local sq = require("hyprvim.lib.utils").sh_escape
+local markdown_table = require("hyprvim.lib.utils").markdown_table
 
 ---Close or kill every window in the active workspace.
 ---@param kill boolean  true -> kill (SIGKILL), false -> graceful close
@@ -23,23 +24,36 @@ local function close_workspace_windows(kill)
   Hypr.close_windows(addresses, kill)
 end
 
----Show a formatted command reference in a floating terminal.
+---Show a formatted command reference, or the list of bound keys, in a floating terminal.
 ---@param restore fun()  re-enters the originating submap when the terminal closes
+---@param name? string  command to jump to, or "keys" for the key list
 ---@return true
 local function show_help(restore, name)
-  local help_file = require("hyprvim.lib.utils").tmp_path("command-help") .. ".md"
-  local f = io.open(help_file, "w")
-  if not f then return end
-  f:write(Command.render_help())
-  f:close()
-  local search = name and (" '+/^| `:" .. name:gsub("[%W]", ".") .. "`'") or ""
+  local is_key_list = name == "keys"
+  local help_file = require("hyprvim.lib.utils").tmp_path(is_key_list and "key-list" or "command-help") .. ".md"
+  local write_first, search = "", ""
+  if is_key_list then
+    -- Written by the terminal's shell: reading the live binds from inside Hyprland would deadlock.
+    write_first = "lua " .. sq(Config.install_dir .. "/vim/commands/key_list.lua") .. " " .. sq(help_file) .. "; "
+  else
+    local f = io.open(help_file, "w")
+    if not f then return end
+    f:write(Command.render_help())
+    f:close()
+    if name then search = " '+/^| `:" .. name:gsub("[%W]", ".") .. "`'" end
+  end
+  local view = Config.applications.editor .. " -RM" .. search .. " " .. help_file
   Hypr.cmd_then_dispatch(
-    Config.term_cmd("hyprvim-help")
-      .. " bash -c "
-      .. sq(Config.applications.editor .. " -RM" .. search .. " " .. help_file .. "; rm -f " .. help_file),
+    Config.term_cmd("hyprvim-help") .. " bash -c " .. sq(write_first .. view .. "; rm -f " .. help_file),
     Callback.register(restore)
   )()
   return true
+end
+
+---Show the list of bound keys, then return to NORMAL.
+function Command.show_keys()
+  Hypr.suspend_vim()
+  show_help(function() Hypr.switch_mode("NORMAL") end, "keys")
 end
 
 ---The bang forms skip the confirmation, so only the bare name is offered.
@@ -572,7 +586,7 @@ local arg_descriptions = {
   prop = "set a window property <PROP VALUE [WINDOW]>",
   window = "focus a window by selector <SELECTOR>",
   zorder = "alter the window z-order <top|bottom>",
-  help = "show the command reference at one entry <COMMAND>",
+  help = "show a command's reference entry, or the bound keys with `keys` <COMMAND>",
   set = "set any Hyprland option <OPTION VALUE>",
   layout = "set the tiling layout <NAME>",
   layoutcmd = "run a command the active layout provides <CMD [ARGS]>",
@@ -734,7 +748,7 @@ local arg_specs = {
   workspace_monitor = { monitor_arg },
   workspace_swap = { monitor_arg, monitor_arg },
   help = { { hint = "command to jump to", values = (function()
-    local names = {}
+    local names = { { "keys", "list the bound keys" } }
     for _, entry in ipairs(COMPLETIONS) do
       names[#names + 1] = { entry.name, entry.base_desc }
     end
@@ -959,25 +973,6 @@ local help_extras = {
 }
 -- stylua: ignore end
 
----@param rows { [1]: string, [2]: string }[]
----@return string
-local function render_table(rows)
-  local w1, w2 = #"Command", #"Description"
-  for _, row in ipairs(rows) do
-    w1 = math.max(w1, #row[1])
-    w2 = math.max(w2, #row[2])
-  end
-  -- padded by hand: string.format caps field widths at 99
-  local function line(a, b)
-    return "| " .. a .. string.rep(" ", w1 - #a) .. " | " .. b .. string.rep(" ", w2 - #b) .. " |"
-  end
-  local out = { line("Command", "Description"), "| " .. string.rep("-", w1) .. " | " .. string.rep("-", w2) .. " |" }
-  for _, row in ipairs(rows) do
-    out[#out + 1] = line(row[1], row[2])
-  end
-  return table.concat(out, "\n")
-end
-
 ---Check the command tables against each other; used by `scripts/check-commands`.
 ---@return string[] problems  empty when the tables agree
 function Command.lint()
@@ -1080,7 +1075,7 @@ function Command.render_help()
     if #rows > 0 then
       out[#out + 1] = "## " .. group[1]
       out[#out + 1] = ""
-      out[#out + 1] = render_table(rows)
+      out[#out + 1] = markdown_table({ "Command", "Description" }, rows)
       out[#out + 1] = ""
     end
   end
@@ -1091,7 +1086,7 @@ function Command.render_help()
     end
     out[#out + 1] = "## " .. group[1]
     out[#out + 1] = ""
-    out[#out + 1] = render_table(rows)
+    out[#out + 1] = markdown_table({ "Command", "Description" }, rows)
     out[#out + 1] = ""
   end
   return table.concat(out, "\n")

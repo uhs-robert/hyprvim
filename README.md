@@ -93,7 +93,7 @@ If you'd like an extra config added, raise a feature request or put one together
 | A terminal emulator                            | For the `command-mode`, `replace-mode`, `find-mode`, and `help` |
 | `eww` _(optional)_                             | Widget system for the which-key HUD (`frontend = "eww"`)        |
 | `quickshell` _(optional)_                      | Which-key HUD and prompt renderer (`frontend = "quickshell"`)   |
-| `jq` _(optional)_                              | Required by the which-key HUD and manual-install updater        |
+| `jq` _(optional)_                              | Required by the which-key HUD, `gh` and manual-install updater  |
 | `socat` _(optional)_                           | Required by the which-key HUD daemon                            |
 | C compiler, `pkg-config`, `flock` _(optional)_ | Build and run the helper for `auto_insert` on git installs      |
 
@@ -296,6 +296,8 @@ Multi-clipboard management with named registers (`"a` - `"z`) and special regist
 ### Commands
 
 Press `:` in **NORMAL** or **NAVIGATE** mode to execute Vim-style commands. Common commands: `:w` (save), `:q` (quit), `:wq` (save & quit), `:split` (split window), `:float [on|off]` (floating), `:fullscreen [maximized|fullscreen]`, `:workspace <N|name:Web|empty>` (switch workspace), `:move_workspace N` (send window to workspace), `:move X Y` (nudge by pixels), `:monitor <dir|name>` (focus monitor), `:window class:firefox` (focus window), `:rename <name>` (rename workspace), `:special <name>` (scratchpad), `:swap <l|r|u|d>`, `:resize_width N`, `:opacity V` or `:opacity +0.1` (any window, not just the focused one), `:prop <name> <value>`, `:set <option> <value>` (any Hyprland option), `:group` (tabbed groups), `:marks`, `:reload`, `:update`, `:!cmd` (shell), `:silent !cmd` (launch detached). Full reference: `:help`, or `:help <command>` for one entry.
+
+To see your keys, press `gh` in NORMAL or run `:help keys`. The list is built from the keys bound at that moment, your own keymaps included. In Vim `gh` starts Select mode, which HyprVim does not have.
 
 > **📖 Learn more:** [Command Mode guide](./docs/guide/03_Modes.md#️-command-mode)
 

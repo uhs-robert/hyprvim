@@ -114,7 +114,7 @@ Submap.define({
     local rows = {
       -- stylua: ignore start
       -- Count
-      { "0", count.handle_zero_visual },
+      { "0", count.handle_zero_visual, "Start of line" },
       -- Mode switches
       { "g", Submap.switch("G-VISUAL"), "+Goto" },
       { "SHIFT + v", function() Hypr.send_burst({ { "SHIFT", "HOME" }, { "SHIFT", "END" } }, Submap.switch("V-LINE")) end, "V-Line mode" },
@@ -127,16 +127,16 @@ Submap.define({
       { "k",         va("k"), "Up",            { repeating = true } },
       { "l",         va("l"), "Right",         { repeating = true } },
       { "SHIFT + h", va("H"), "Start of line", { repeating = true } },
-      { "SHIFT + j", va("J"), "J",             { repeating = true } },
-      { "SHIFT + k", va("K"), "K",             { repeating = true } },
+      { "SHIFT + j", va("J"), "Down a paragraph", { repeating = true } },
+      { "SHIFT + k", va("K"), "Up a paragraph",   { repeating = true } },
       { "SHIFT + l", va("L"), "End of line",   { repeating = true } },
       -- Word
       { "b",         va("b"), "Prev word",     { repeating = true } },
       { "e",         va("e"), "Next end word", { repeating = true } },
       { "w",         va("w"), "Next word",     { repeating = true } },
-      { "SHIFT + b", va("B"), nil,             { repeating = true } },
-      { "SHIFT + e", va("E"), nil,             { repeating = true } },
-      { "SHIFT + w", va("W"), nil,             { repeating = true } },
+      { "SHIFT + b", va("B"), "Prev WORD", { repeating = true } },
+      { "SHIFT + e", va("E"), "Next end of WORD", { repeating = true } },
+      { "SHIFT + w", va("W"), "Next WORD", { repeating = true } },
       -- Paragraph
       { "SHIFT + BRACKETLEFT",  va_seq({ { "SHIFT", "HOME" }, { "CTRL SHIFT", "UP" } }),   "Paragraph start", { repeating = true } },
       { "SHIFT + BRACKETRIGHT", va_seq({ { "SHIFT", "END" },  { "CTRL SHIFT", "DOWN" } }), "Paragraph end",   { repeating = true } },
@@ -148,7 +148,7 @@ Submap.define({
       { "SHIFT + g",     sel_last_line, "Last line",     { repeating = true } },
       -- Undo
       { "u",        vm("u"),        "Undo", { repeating = true } },
-      { "SHIFT + u", vm("u"),       nil,    { repeating = true } },
+      { "SHIFT + u", vm("u"),       "Undo", { repeating = true } },
       { "CTRL + r",  vm("CTRL + r"), "Redo", { repeating = true } },
       -- Change / delete / yank / paste
       { "c",         change_sel,    "Change"                                  },

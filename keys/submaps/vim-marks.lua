@@ -21,7 +21,7 @@ local function static_rows(name)
   end
   if name == "MARKS" then
     table.insert(rows, { "APOSTROPHE", function() marks.jump_last() end, "Last window" })
-    table.insert(rows, { "GRAVE", function() marks.jump_last() end })
+    table.insert(rows, { "GRAVE", function() marks.jump_last() end, "Last window" })
     table.insert(rows, { "EQUAL", function() marks.enter_set() end, "Set mark" })
     table.insert(rows, { "MINUS", function() marks.enter_delete() end, "Delete mark" })
   end
@@ -47,7 +47,8 @@ local function mark_rows(action, only_existing)
         if only_existing and not marks.all()[c] then return end
         action(c)
       end,
-      not only_existing and c or nil,
+      -- The name itself, which the key list folds into one row.
+      c,
     })
   end
 

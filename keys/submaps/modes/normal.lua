@@ -155,7 +155,7 @@ Submap.define({
 
     -- stylua: ignore start
     local rows = {
-      { "SPACE", wk.toggle },
+      { "SPACE", wk.toggle, "Toggle WhichKey" },
 
       -- Mode switches
       { "G",                  Submap.switch("GOTO"),      "+Goto"           },
@@ -203,7 +203,7 @@ Submap.define({
       { "SHIFT + GRAVE", last_line,  "Last line"     },
 
       -- BackSpace
-      { "BackSpace", backspace_move, nil, { repeating = true } },
+      { "BackSpace", backspace_move, "Left", { repeating = true } },
 
       -- Insert mode
       { "i",                insert_at_cursor, "Insert before cursor"            },
@@ -246,7 +246,7 @@ Submap.define({
 
       -- Global exit from vim mode
       { LEADER .. " + " .. ACT, vim.exit, nil, Bind.leave_submap_opts() },
-      { LEADER .. " + " .. EXIT, vim.exit, nil, Bind.leave_submap_opts() },
+      { LEADER .. " + " .. EXIT, vim.exit, "Exit HyprVim", Bind.leave_submap_opts() },
     }
     -- stylua: ignore end
     local navigate_chord = common.navigate_chord()
