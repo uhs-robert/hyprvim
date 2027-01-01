@@ -115,8 +115,9 @@ Opens Vim/Nvim in a floating window. How it works:
 - Automatically grabs selected text. With nothing selected the file is empty, also in editors that copy the current line then
 - Edit with full Vim features and your personal config
 - On save (`:w`), pastes the content back into the window you came from. Quitting without a save changes nothing
-- If that window has closed by then, nothing is pasted, and a notification names the file that holds your text
-- Keys typed while the selection is read are ignored, and `ESC` then cancels. If the app hands over only a part of the selection, no editor opens
+- If the text cannot be pasted back, as when that window has closed by then or the clipboard cannot be saved, a notification names the file that holds your text
+- When the selection is read from NORMAL or VISUAL outside a terminal, keys typed meanwhile are ignored, and `ESC` then cancels. In a terminal, and with a bind of your own outside those modes, your keys go on to the app
+- If the app hands over only a part of the selection, no editor opens
 - A terminal cannot replace its selection, so the text is pasted at the cursor
 - Perfect for complex form fields, multi-line edits, syntax highlighting, or writing a GitHub wiki in markdown
 

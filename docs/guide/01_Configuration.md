@@ -61,7 +61,9 @@ Terminals stay on `manual`. NORMAL sends them raw Vim keys for motions, but its 
 
 ### `terminal_classes`
 
-HyprVim treats terminals differently: it sends them raw Vim keys for motions, and copies and pastes in them with `CTRL+SHIFT`, because `CTRL+C` would interrupt the program that runs there.
+HyprVim treats terminals differently: it sends them raw Vim keys for motions, and the [editor keys](04_Advanced.md#%EF%B8%8F-edit-text-in-vimnvim) copy and paste in them with `CTRL+SHIFT`, because `CTRL+C` would interrupt the program that runs there. Yanking is not covered yet: `y` still sends `CTRL+C`, which interrupts the program.
+
+The editor keys are untested in xterm and urxvt, which by default do not copy with `CTRL+SHIFT+C`, so the key may interrupt the program there. Map `CTRL+SHIFT+C` and `CTRL+SHIFT+V` to copy and paste in them, or do not use the editor keys in them.
 
 A window counts as a terminal when its program is one HyprVim knows, whatever its window class, so `kitty --class my-monitor` is still a terminal. Those programs are Alacritty, Contour, cool-retro-term, Deepin Terminal, foot, Ghostty, GNOME Console, GNOME Terminal, kitty, Konsole, LXTerminal, MATE Terminal, Ptyxis, QTerminal, Rio, urxvt, WezTerm, Xfce Terminal and xterm.
 
