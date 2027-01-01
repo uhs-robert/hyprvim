@@ -118,6 +118,27 @@ Utils.tmp_path = function(prefix)
   return string.format("%s/%s-%d-%d-%d", dir, prefix, os.time(), math.random(0, 999999), tmp_seq)
 end
 
+--- Markdown table with padded columns, so that it also lines up as plain text.
+--- @param header { [1]: string, [2]: string }
+--- @param rows { [1]: string, [2]: string }[]
+--- @return string
+Utils.markdown_table = function(header, rows)
+  local w1, w2 = #header[1], #header[2]
+  for _, row in ipairs(rows) do
+    w1 = math.max(w1, #row[1])
+    w2 = math.max(w2, #row[2])
+  end
+  -- padded by hand: string.format caps field widths at 99
+  local function line(a, b)
+    return "| " .. a .. string.rep(" ", w1 - #a) .. " | " .. b .. string.rep(" ", w2 - #b) .. " |"
+  end
+  local out = { line(header[1], header[2]), "| " .. string.rep("-", w1) .. " | " .. string.rep("-", w2) .. " |" }
+  for _, row in ipairs(rows) do
+    out[#out + 1] = line(row[1], row[2])
+  end
+  return table.concat(out, "\n")
+end
+
 --- Single-quotes s for safe shell interpolation.
 --- @param s string|number
 --- @return string

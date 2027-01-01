@@ -68,6 +68,15 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 | `G`       | Go to document start (gg)                                 |
 | `SHIFT+G` | Go to document end (G)                                    |
 | `M`       | Show marks list (gm)                                      |
+| `H`       | Show the [key list](#-the-key-list) (gh)                  |
+
+Difference from vim: `gh` starts Select mode there. HyprVim has no Select mode and opens the key list instead.
+
+## ❓ The Key List
+
+`gh` in NORMAL, or `:help keys`, lists the keys that are bound right now, grouped by mode. It opens read-only in the same window as `:help`: close it with `:q`, and you are back in the app in NORMAL (after `:help keys`, in the mode that you typed it in).
+
+The list is built each time it opens, so it has your [`keymaps`](01_Configuration.md#keymaps) too. A key without a `desc` is left out. The keys that follow `g`, `d`, `c`, `y` and the other keys that open a menu are listed only while the key that opens it keeps its description, such as `+Delete`. Keys that do the same thing share a row. The list needs `jq`.
 
 ## 🔢 Counts
 

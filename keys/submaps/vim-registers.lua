@@ -25,12 +25,13 @@ Submap.define({
     local letters = "abcdefghijklmnopqrstuvwxyz"
     for i = 1, #letters do
       local c = letters:sub(i, i)
-      result[#result + 1] = { c:upper(), function() set(c) end }
+      -- The name itself, which the key list folds into one row.
+      result[#result + 1] = { c:upper(), function() set(c) end, c }
     end
 
     for i = 1, 9 do
       local s = tostring(i)
-      result[#result + 1] = { s, function() set(s) end }
+      result[#result + 1] = { s, function() set(s) end, s }
     end
 
     -- Content previews come live from whichkey (Items.build_register_items), not these descs.

@@ -128,13 +128,13 @@ Press `:` in NORMAL or NAVIGATE mode, type a command and press Enter. `Escape` d
 
 ## Apps
 
-| Command         | Description                                  |
-| --------------- | -------------------------------------------- |
-| `:edit`         | Open the editor in a terminal _(alias: `e`)_ |
-| `:terminal`     | Open a terminal _(alias: `t`)_               |
-| `:help`         | Show the command reference _(alias: `h`)_    |
-| `:help COMMAND` | Show the command reference at one entry      |
-| `:marks`        | List the marks that are set                  |
+| Command         | Description                                                     |
+| --------------- | --------------------------------------------------------------- |
+| `:edit`         | Open the editor in a terminal _(alias: `e`)_                    |
+| `:terminal`     | Open a terminal _(alias: `t`)_                                  |
+| `:help`         | Show the command reference _(alias: `h`)_                       |
+| `:help COMMAND` | Show a command's reference entry, or the bound keys with `keys` |
+| `:marks`        | List the marks that are set                                     |
 
 ## Shell
 

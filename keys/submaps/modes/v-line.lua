@@ -97,8 +97,8 @@ Submap.define({
       { "u",       function() motion.send("u") end,          "Undo", { repeating = true } },
       { "CTRL + r", function() motion.send("CTRL + r") end,  "Redo", { repeating = true } },
       -- Change / delete / yank / paste
-      { "c",         function() lm.reset() cut_lines("INSERT") end },
-      { "SHIFT + x", function() wk.close() lm.reset() cut_lines("NORMAL") end, "BackSpace", { repeating = true } },
+      { "c",         function() lm.reset() cut_lines("INSERT") end, "Change" },
+      { "SHIFT + x", function() wk.close() lm.reset() cut_lines("NORMAL") end, "Delete lines", { repeating = true } },
       { "x",         function() lm.reset() cut_lines("NORMAL") end, nil, { repeating = true } },
       { "d",         function() lm.reset() cut_lines("NORMAL") end, "Delete", { repeating = true } },
       { "SHIFT + d", delete_lines, "Delete" },

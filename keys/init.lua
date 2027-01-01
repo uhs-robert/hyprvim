@@ -26,20 +26,23 @@ local enter_vim = unless_off(function()
 end)
 
 -- Global Activation: Enters NORMAL mode, or NAVIGATE in an app set to it.
+-- The key list picks the binds outside every submap by the "HyprVim: " that starts their descriptions.
 hl.bind(leader .. " + " .. act, function()
   -- Pressed in a launcher or popup, where the exit bind of the mode behind it is not live. Marks and registers can wait
   -- over an `off` app too.
   if require("hyprvim.lib.submap").is_waiting() then return require("hyprvim.vim").exit() end
   return enter_vim()
-end)
+end, { desc = "HyprVim: Enter NORMAL mode, or NAVIGATE in a file explorer" })
 
 local navigate_chord = common.navigate_chord()
-if navigate_chord then hl.bind(navigate_chord, unless_off(common.navigate_by_hand)) end
+if navigate_chord then
+  hl.bind(navigate_chord, unless_off(common.navigate_by_hand), { desc = "HyprVim: Enter NAVIGATE mode" })
+end
 
 -- Global WhichKey Toggles
 if Config.which_key and Config.which_key.enabled then
   local wk = require("hyprvim.whichkey") ---@class WhichKey
-  hl.bind(leader .. " + SHIFT + SLASH", unless_off(function() wk.toggle() end))
+  hl.bind(leader .. " + SHIFT + SLASH", unless_off(function() wk.toggle() end), { desc = "HyprVim: Toggle WhichKey" })
   -- Escape and BackSpace close an open HUD and stop there; with the HUD hidden they reach the focused app as usual.
   local function close_or_pass()
     if not wk.is_visible() then return { pass_event = true } end

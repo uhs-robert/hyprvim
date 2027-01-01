@@ -17,7 +17,7 @@ From there, work your way through [Basics](02_Basics.md), [Modes](03_Modes.md), 
 ## Resources
 
 - **GitHub:** [HyprVim Repository](https://github.com/uhs-robert/hyprvim)
-- **Help Viewer:** Use `:help` in command mode
+- **Help Viewer:** `:help` in command mode lists the commands. `gh` or `:help keys` lists [your keys](02_Basics.md#-the-key-list)
 - **Issues:** Report bugs or request features on GitHub
 - **Discord:** Ask questions and chat with other users in the [HyprVim Discord](https://discord.gg/Kr5JrhVR8R)
 

@@ -119,7 +119,7 @@ require("lua/plugins/hyprvim").setup({
 })
 ```
 
-Matching keys replace the built-in bind. New keys are appended.
+Matching keys replace the built-in bind. New keys are appended. Give a bind a `desc` to see it in the which-key HUD and the [key list](02_Basics.md#-the-key-list).
 
 ### `commands`
 

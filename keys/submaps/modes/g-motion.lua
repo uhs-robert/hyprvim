@@ -23,6 +23,7 @@ Submap.define({
     { "g",          function() vim.motion.send_raw(NM.gg) normal() end, "Doc start"  },
     { "SHIFT + g",  function() vim.motion.send_raw(NM.G)  normal() end, "Last line"  },
     { "m",          function() vim.count.clear() vim.marks.list() normal() end, "Marks list" },
+    { "h",          function() vim.count.clear() normal() vim.command.show_keys() end, "Key list" },
     table.unpack(common.footer()),
     -- stylua: ignore end
   },
