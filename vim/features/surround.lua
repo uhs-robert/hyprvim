@@ -2,6 +2,7 @@
 -- `ys`, `yss`, `S` and `gs`: put text between delimiters, by the rules of the vim-surround plugin.
 
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
+local Clipboard = require("hyprvim.lib.clipboard") ---@class Clipboard
 local FindChar = require("hyprvim.vim.features.find_char") ---@class FindChar
 local Prompt = require("hyprvim.lib.prompt") ---@class Prompt
 local Registers = require("hyprvim.vim.features.registers") ---@class Registers
@@ -200,7 +201,11 @@ local function once_focused(request, cb, polls)
   if polls == 0 then
     local is_in_other_window = window and window.address ~= request.address
     -- No mode was on there while the popup was open, so the user can be typing text.
-    if is_in_other_window then return require("hyprvim.vim.focus").leave_vim() end
+    if is_in_other_window then
+      -- It would be put back now, over anything copied there.
+      Clipboard.drop_pre_vim()
+      return require("hyprvim.vim.focus").leave_vim()
+    end
     return Hypr.normal()
   end
   hl.timer(function() once_focused(request, cb, polls - 1) end, { timeout = FOCUS_POLL_MS, type = "oneshot" })
