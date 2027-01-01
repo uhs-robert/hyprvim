@@ -102,15 +102,16 @@ PanelWindow {
         }
     }
 
+    // blockLoading does not block once a file has loaded, so a new path would read the previous file.
     FileView {
         id: spec_file
-        blockLoading: true
+        blockAllReads: true
         printErrors: false
     }
 
     FileView {
         id: output_file
-        blockLoading: true
+        blockAllReads: true
         printErrors: false
     }
 
