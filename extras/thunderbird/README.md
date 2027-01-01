@@ -42,4 +42,4 @@ The `keys.json` file provides a Vim-flavored keymap for Thunderbird's main 3-pan
 
 ## See Also
 
-A more complete, maintained, and up-to-date version of this config lives in [uhs-robert/dotfiles](https://github.com/uhs-robert/oasis-dots/blob/main/home/thunderbird/tbkeys/keys.json). Note it includes personal binds not relevant to all users.
+The last version of this config lives in [uhs-robert/oasis-dots](https://github.com/uhs-robert/oasis-dots/blob/586e6030e42e4390002c70ee479d92b6582f4e3c/home/thunderbird/tbkeys/keys.json). It is no longer maintained. Note it includes personal binds not relevant to all users.

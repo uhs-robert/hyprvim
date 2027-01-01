@@ -29,4 +29,4 @@ This folder provides two Vimium configuration files:
 
 ## See Also
 
-More complete, maintained, and up-to-date versions of these configs live in [uhs-robert/dotfiles](https://github.com/uhs-robert/oasis-dots/tree/main/home/vimium). Note they include personal search engines and work-specific binds not relevant to all users.
+More complete, maintained, and up-to-date versions of these configs live in [uhs-robert/oasis-dots](https://github.com/uhs-robert/oasis-dots/tree/main/extras/vimium). Note they include personal search engines and work-specific binds not relevant to all users.

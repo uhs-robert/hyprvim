@@ -36,4 +36,4 @@ The `basic-modules.jsonc` file provides a minimal module definition for `hyprlan
 
 ## See Also
 
-A more complete, maintained, and up-to-date Waybar config lives in [uhs-robert/dotfiles](https://github.com/uhs-robert/oasis-dots/tree/main/home/waybar/.config/waybar). Note it includes a full personal bar setup (media, hardware, weather, notifications, and more) not intended as a drop-in for all users.
+The last version of the Waybar config lives in [uhs-robert/oasis-dots](https://github.com/uhs-robert/oasis-dots/tree/d606f1fe86b4b496f525e66d93bf052d2500efb8/home/waybar/.config/waybar). Note it includes a full personal bar setup (media, hardware, weather, notifications, and more) not intended as a drop-in for all users. It is no longer maintained.
