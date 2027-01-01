@@ -395,6 +395,7 @@ PanelWindow {
                     const ctrl = event.modifiers & Qt.ControlModifier;
                     const k = event.key;
                     if (k === Qt.Key_Return || k === Qt.Key_Enter) root.finish(input.text);
+                    else if (root.spec.submit_char && event.text === root.spec.submit_char) root.finish(input.text);
                     else if (k === Qt.Key_Escape && root.menu_shown) root.menu_hidden = true;
                     else if (k === Qt.Key_Escape) root.finish(null);
                     else if (k === Qt.Key_Tab) root.cycle(1);

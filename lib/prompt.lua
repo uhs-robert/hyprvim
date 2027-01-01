@@ -563,7 +563,7 @@ end
 ---Build the terminal command that displays a prompt and writes input to state_file.
 ---Returns nil if the prompt script cannot be written.
 ---@param label      string    prompt label shown to the user
----@param opts       {wm_class?: string, completions?: (string|PromptCompletion)[], arg_completions?: table<string, PromptArgSpec[]>, menu_height?: integer, prelude?: string}
+---@param opts       {wm_class?: string, completions?: (string|PromptCompletion)[], arg_completions?: table<string, PromptArgSpec[]>, menu_height?: integer, prelude?: string, submit_char?: string}
 ---@param state_file string    path where the result should land
 ---@return string|nil cmd, string? cleanup  the script's temp files, quoted for `rm -f`
 local function build_cmd(label, opts, state_file)
@@ -585,6 +585,7 @@ local function build_cmd(label, opts, state_file)
       .. (opts.prelude and ("( " .. opts.prelude .. " ) >/dev/null 2>&1 &\n") or "")
       .. comp_block
       .. ESC_BLOCK
+      .. (opts.submit_char and ("bind '\"%s\": accept-line'\n"):format(opts.submit_char) or "")
       .. hist_block
       -- clear kernel-echoed typeahead so readline redraws it after the prompt
       .. "printf '\\033[2J\\033[H'\n"
@@ -646,6 +647,7 @@ local function input_spec(label, opts, state_file, hist_path)
     args = next(args) and args or nil,
     chain = #completions > 0,
     shell_source = opts.shell_source or "",
+    submit_char = opts.submit_char,
     history = read_history(hist_path),
     result_path = state_file,
   }
@@ -655,7 +657,7 @@ end
 ---`callback` is called once with the entered string, or nil if cancelled or
 ---the prompt could not be created.
 ---@param label    string
----@param opts     {wm_class?: string, title?: string, completions?: (string|PromptCompletion)[], arg_completions?: table<string, PromptArgSpec[]>, menu_height?: integer, prelude?: string, shell_source?: string}  prelude runs in the background as the bar opens; shell_source lists commands for `!` completion in Quickshell
+---@param opts     {wm_class?: string, title?: string, completions?: (string|PromptCompletion)[], arg_completions?: table<string, PromptArgSpec[]>, menu_height?: integer, prelude?: string, shell_source?: string, submit_char?: string}  prelude runs in the background as the bar opens; shell_source lists commands for `!` completion in Quickshell; submit_char submits the line as Enter does, and is not part of the result
 ---@param callback fun(result: string|nil)
 function Prompt.async(label, opts, callback)
   sweep_stale()
