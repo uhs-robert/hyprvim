@@ -44,6 +44,13 @@ local TERM_PROGRAMS = {
   xterm = true,
 }
 
+---The same programs as Nix runs them when wrapped: `.<name>-wrapped`, cut like any other name.
+---@type table<string, true>
+local WRAPPED_TERM_PROGRAMS = {}
+for name in pairs(TERM_PROGRAMS) do
+  WRAPPED_TERM_PROGRAMS[("." .. name .. "-wrapped"):sub(1, 15)] = true
+end
+
 ---Whether the process is a terminal program. It runs on key presses, so it reads one small file and starts nothing.
 ---@param pid integer|nil
 ---@return boolean
@@ -53,10 +60,7 @@ local function is_terminal_program(pid)
   if not file then return false end
   local name = file:read("*l") or ""
   file:close()
-  -- Nix runs a wrapped program as `.<name>-wrapped`, of which the 15 characters can cut off the end.
-  local wrapped = name:match("^%.(.+)$")
-  if wrapped then name = wrapped:gsub("%-w[raped]*$", "") end
-  return TERM_PROGRAMS[name] == true
+  return TERM_PROGRAMS[name] == true or WRAPPED_TERM_PROGRAMS[name] == true
 end
 
 ---Merge config into the window module. Called once at startup.
