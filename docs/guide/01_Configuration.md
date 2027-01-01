@@ -119,7 +119,7 @@ require("lua/plugins/hyprvim").setup({
 })
 ```
 
-Matching keys replace the built-in bind. New keys are appended. Give a bind a `desc` to see it in the which-key HUD and the [key list](02_Basics.md#-the-key-list).
+Matching keys replace the built-in bind. New keys are appended. Give a bind a `desc` to see it in the which-key HUD and the [key list](02_Basics.md#-the-key-list). The HUD of `MARKS`, `DELETE-MARK` and `REGISTERS`, and of `SET-MARK` once a mark is set, shows the saved marks and registers instead of the binds, so a bind there appears only in the key list.
 
 ### `commands`
 

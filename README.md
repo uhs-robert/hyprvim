@@ -94,6 +94,7 @@ If you'd like an extra config added, raise a feature request or put one together
 | `eww` _(optional)_                             | Widget system for the which-key HUD (`frontend = "eww"`)        |
 | `quickshell` _(optional)_                      | Which-key HUD and prompt renderer (`frontend = "quickshell"`)   |
 | `jq` _(optional)_                              | Required by the which-key HUD, `gh` and manual-install updater  |
+| `lua` _(optional)_                             | Required by the which-key HUD and `gh`                          |
 | `socat` _(optional)_                           | Required by the which-key HUD daemon                            |
 | C compiler, `pkg-config`, `flock` _(optional)_ | Build and run the helper for `auto_insert` on git installs      |
 
