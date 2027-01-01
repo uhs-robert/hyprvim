@@ -41,7 +41,7 @@ local function sel_bol()       motion.send_raw(VS.H) end
 local function sel_eol()       motion.send_raw(VS.L) end
 local function sel_page_down() motion.send_raw(VS["CTRL + e"]) end
 local function sel_page_up()   motion.send_raw(VS["CTRL + y"]) end
-local function sel_last_line() motion.send_raw(VS.G) end
+local function sel_last_line() motion.goto_line("G", true) end
 
 ---Return an action that passes a CTRL+key shortcut through without leaving visual mode.
 ---@param key string
@@ -153,7 +153,8 @@ Submap.define({
       { "SHIFT + 4",     sel_eol,       "End of line",   { repeating = true } },
       { "CTRL + e",      sel_page_down, "Page down",     { repeating = true } },
       { "CTRL + y",      sel_page_up,   "Page up",       { repeating = true } },
-      { "SHIFT + g",     sel_last_line, "Last line",     { repeating = true } },
+      -- No repeat: after a counted `G`, the held key would go on to the end of the document.
+      { "SHIFT + g",     sel_last_line, "Last line" },
       -- Undo
       { "u",        vm("u"),        "Undo", { repeating = true } },
       { "SHIFT + u", vm("u"),       "Undo", { repeating = true } },

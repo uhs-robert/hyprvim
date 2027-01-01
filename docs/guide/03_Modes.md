@@ -20,7 +20,7 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - Press `c` to change selection (delete and enter insert)
 - Press `p` to paste over the selection and save the replaced text, or `P` to paste and keep the registers as they are. Both take a count and also work in line-wise visual mode
 - Press `S` or `gs` and then a bracket, a quote, `t` for a tag or `f` for a function call to put the selection between delimiters. In line-wise visual mode they get lines of their own
-- Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `G`, `gs`, `gn`, and `gi`)
+- Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `G`, `gs`, `gn`, and `gi`). `gg`, `G` and `ge` take a [count](02_Basics.md#-counts)
 - Press `ESC` to return to NORMAL mode
 
 > [!NOTE]

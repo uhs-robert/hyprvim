@@ -51,8 +51,8 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 
 | Key           | Description                        |
 | ------------- | ---------------------------------- |
-| `SHIFT+G`     | Jump to document end               |
-| `SHIFT+GRAVE` | Jump to document end (~)           |
+| `SHIFT+G`     | Document end, or line [count]      |
+| `SHIFT+GRAVE` | Same as `SHIFT+G` (~)              |
 | `CTRL+D`      | Scroll down half page (with count) |
 | `CTRL+F`      | Scroll down full page (with count) |
 | `CTRL+U`      | Scroll up half page (with count)   |
@@ -62,11 +62,11 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 
 | Key       | Description                                               |
 | --------- | --------------------------------------------------------- |
-| `E`       | Move to end of previous word (ge)                         |
+| `E`       | Move to end of previous word (ge, with count)             |
 | `SHIFT+T` | Go to previous tab (gT)                                   |
 | `T`       | Go to next tab (gt)                                       |
-| `G`       | Go to document start (gg)                                 |
-| `SHIFT+G` | Go to document end (G)                                    |
+| `G`       | Go to document start, or line [count] (gg)                |
+| `SHIFT+G` | Go to document end, or line [count] (G)                   |
 | `M`       | Show marks list (gm)                                      |
 | `S`       | [Surround](04_Advanced.md#-surround) the word (gs)        |
 | `H`       | Show the [key list](#-the-key-list) (gh)                  |
@@ -95,6 +95,7 @@ Type numbers before motions/operators to repeat them:
 Differences from vim:
 
 - A line is a row on screen, so a wrapped line counts once for each of its rows
+- `5gg` and `5G`, in NORMAL and VISUAL, put the cursor at the start of row 5, where Vim goes to the first non-blank. They and `5ge` count at most 1000, also with a higher [`max_count`](01_Configuration.md#configuration). A terminal ignores the count on `gg` and `G`. In a text field of a file explorer, which has one line, they go to its start
 - `d$`, also with `c` and `y`, ignores a count
 - A count before `gg` or `G` after `d`, `c` or `y`, as in `d5G` or `5dgg`, or in line-wise visual mode, cancels the command. Nothing is edited, and the selection of line-wise visual mode stays as it is
 - On the last line, `2dd`, `2yy` and `2cc` act on that line. Vim does nothing when there is no line below

@@ -84,7 +84,7 @@ end
 -- ── Misc ──────────────────────────────────────────────────────────────────────
 local function line_start()     vim.count.clear() send("", "HOME") end
 local function line_end()       vim.count.clear() send("", "END") end
-local function last_line()      vim.count.clear() send("CTRL", "END") end
+local function last_line()      vim.motion.goto_line("G") end
 local function backspace_move() wk.close() vim.motion.send("h") end
 local function escape_gui()     vim.count.clear() send("", "ESCAPE") end
 local function escape_normal()
