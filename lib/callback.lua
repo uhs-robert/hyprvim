@@ -17,6 +17,8 @@ function Callback.register(fn)
   _G[name] = function(...)
     _G[name] = nil
     fn(...)
+    -- `hyprctl dispatch` passes the result to `hl.dispatch`, which reports an error for nil.
+    return hl.dsp.no_op()
   end
   return name .. "()", name
 end
