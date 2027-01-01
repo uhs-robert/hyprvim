@@ -164,6 +164,8 @@ local function surround(request, delimiters, expected)
       if not selected or is_other_text then return nil end
       local wrapped, left_out
       wrapped, from_open, left_out = Surround.wrap(selected, delimiters, request.extent)
+      -- There the arrows can move the other way, and the paste would replace the text behind the blanks.
+      if left_out ~= "" and selected:find(VisualEdit.RIGHT_TO_LEFT) then return nil end
       -- Not pasted back with the rest: Writer drops a line break at the end of a pasted text.
       local shrinking_keys = {}
       for _ = 1, #left_out do

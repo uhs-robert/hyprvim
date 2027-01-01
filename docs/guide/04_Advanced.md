@@ -131,6 +131,7 @@ Differences from Vim and the plugin:
 - The plugin's `l`, `f`, `F`, `T`, `p` and `s`, and a space before the delimiter, do nothing here. `\` and `:` go on both sides like other punctuation, while the plugin asks for a LaTeX environment or puts a `:` only in front
 - `ys` also leaves blanks at the start of the text outside, as `yss` does. The plugin does that only at the end. `S` keeps all blanks inside, and in LibreOffice Writer and Qt apps `w` and `e` select the blank after the word too
 - The tag needs `RETURN`. In the plugin a `>` ends it as well
+- `ys` does nothing when the text has Hebrew or Arabic in it and blanks at its end
 - A line is a row on screen, so `yss` and line-wise visual mode take a row of wrapped text
 - If the last of the lines is empty it stays below the closing delimiter. In the plugin that takes its place
 
