@@ -170,9 +170,9 @@ Submap.define({
       { "CTRL + s", fmt("s"),         "Save",      { repeating = true } },
       -- Sub-submaps
       { "i",         Submap.switch("V-INSIDE"), "+Inner"  },
-      { "SHIFT + i", Submap.switch("V-INSIDE")            },
+      { "SHIFT + i", Submap.switch("V-INSIDE"), "+Inner" },
       { "a",         Submap.switch("V-AROUND"), "+Around" },
-      { "SHIFT + a", Submap.switch("V-AROUND")            },
+      { "SHIFT + a", Submap.switch("V-AROUND"), "+Around" },
       -- stylua: ignore end
     }
     for i, row in ipairs(rows) do

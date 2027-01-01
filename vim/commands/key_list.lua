@@ -236,7 +236,7 @@ local function render()
     "`ESC` leaves a mode or a menu. In NORMAL and NAVIGATE it goes to the app.",
     "Some keys that repeat a row are not listed. The key that exits HyprVim in NORMAL does so in every mode, and `SPACE`",
     "or `?` toggles WhichKey in other modes and menus too. After `d`, `c`, `y`, `i` or `a`, a capital `W`, `E`, `B`, `P`,",
-    "`I` or `A` does what the small letter does, except that `cW` does what `ce` does.",
+    "`I` or `A` does what the small letter does, except that `cW` does what `ce` does and `cE` is not bound.",
     "`:help` lists the `:` commands. Close this list with `:q`.",
     "",
   }
