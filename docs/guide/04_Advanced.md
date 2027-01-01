@@ -146,7 +146,7 @@ How it works, and what follows from that:
 - Your clipboard is back 0.2 seconds after the paste, text and images alike. Copied files come back only as their paths, and text only without its formatting. A `p`, or another surround, typed in that time waits for it. So does a command such as `dd`, `x` or `D` that is typed just as the clipboard comes back. Keys typed right after it are ignored. `ESC` does not cancel it, but it ends in NORMAL then, also after `cc`
 - If the app does not hand over the whole text within 0.3 seconds, or you go to another window, the text stays as it is. An app that answers later still puts the selected text on the clipboard, in place of what you had there
 - An app that hangs for more than 0.1 seconds right at the paste can put the text next to the old one, or paste what was on your clipboard before. If another program copies something at that very moment, the app can paste that instead. One undo brings the text back
-- When you type a tag or a function name for a selection, the popup has the focus. If the app drops or changes the selection then, nothing changes. If another window has the focus once the popup closes, nothing changes either, and vim mode ends, so that your typing reaches that window
+- When you type a tag or a function name for a selection, the popup has the focus. If the app drops or changes the selection then, nothing changes. If another window has the focus once the popup closes, nothing changes either, and vim mode ends, so that your typing reaches that window. What you copied there stays on the clipboard
 - In a terminal, and in the text fields of a file explorer, nothing happens
 - In a field for one line, line-wise visual mode still adds line breaks, which the app can drop or show
 
