@@ -52,7 +52,7 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 | Key           | Description                        |
 | ------------- | ---------------------------------- |
 | `SHIFT+G`     | Document end, or line [count]      |
-| `SHIFT+GRAVE` | Same as `SHIFT+G` (~)              |
+| `SHIFT+GRAVE` | Jump to document end (~)           |
 | `CTRL+D`      | Scroll down half page (with count) |
 | `CTRL+F`      | Scroll down full page (with count) |
 | `CTRL+U`      | Scroll up half page (with count)   |

@@ -85,6 +85,8 @@ end
 local function line_start()     vim.count.clear() send("", "HOME") end
 local function line_end()       vim.count.clear() send("", "END") end
 local function last_line()      vim.motion.goto_line("G") end
+-- `~` takes no line number: Vim's `5~` swaps the case of five characters.
+local function tilde_last_line() vim.count.clear() send("CTRL", "END") end
 local function backspace_move() wk.close() vim.motion.send("h") end
 local function escape_gui()     vim.count.clear() send("", "ESCAPE") end
 local function escape_normal()
@@ -200,7 +202,7 @@ Submap.define({
       { "SHIFT + 6",     line_start, "Start of line" },
       { "SHIFT + 4",     line_end,   "End of line"   },
       { "SHIFT + g",     last_line,  "Last line"     },
-      { "SHIFT + GRAVE", last_line,  "Last line"     },
+      { "SHIFT + GRAVE", tilde_last_line, "Last line" },
 
       -- BackSpace
       { "BackSpace", backspace_move, "Left", { repeating = true } },
