@@ -128,6 +128,8 @@ local asked
 ---@param selecting_keys? Shortcut[]
 function Surround.ask(extent, selecting_keys)
   VimCount.clear()
+  -- A surround uses none, and the next command would take it if this one ends behind the popup.
+  Registers.clear_pending()
   local window = hl.get_active_window()
   if not window then return Hypr.normal() end
   asked = { address = window.address, extent = extent, selecting_keys = selecting_keys }
