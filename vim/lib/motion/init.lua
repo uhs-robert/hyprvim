@@ -5,6 +5,8 @@ local VimCount = require("hyprvim.vim.lib.count") ---@class VimCount
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local Window = require("hyprvim.hypr.window") ---@class HyprVimWindow
 local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
+local Callback = require("hyprvim.lib.callback") ---@class Callback
+local sh_escape = require("hyprvim.lib.utils").sh_escape
 local sc = require("hyprvim.vim.lib.motion.shortcuts")
 
 --- @class VimMotion
@@ -12,6 +14,24 @@ local VimMotion = {}
 
 --- Vim key -> shortcut tables (NORMAL/VISUAL/SELECT), for submaps that dispatch raw.
 VimMotion.shortcuts = sc
+
+-- For a raised `max_count`: Hyprland stops an `eval` after 250 ms, which would leave a much longer motion part-way.
+local LARGEST_COUNT = 1000
+
+---Send keys from one callback that `hyprctl eval` runs. As a batch, thousands of keys are too long for one argument and
+---can arrive cut off. Keys typed before the callback runs are not held off, as with `5j`.
+---@param keys Shortcut[]
+---@param is_visual? boolean  whether the keys extend a selection
+local function send_from_callback(keys, is_visual)
+  local command = Hypr.begin_command()
+  local call = Callback.register(function()
+    -- Escape out of VISUAL came first, and the keys would leave text selected in NORMAL. No other change of mode may
+    -- drop them: an `i` typed right behind the motion would lose it.
+    local would_leave_selection = is_visual and Submap.current == "NORMAL"
+    if command.is_in_window() and not would_leave_selection then Hypr.send_all(keys) end
+  end)
+  hl.dispatch(hl.dsp.exec_cmd("hyprctl eval " .. sh_escape(call)))
+end
 
 ---Split a key string into `{mods, key}` for terminal dispatch.
 ---TERM_KEYSYMS takes priority (e.g. `{` -> CTRL+UP).
@@ -86,6 +106,45 @@ function VimMotion.send(key, opts)
       Hypr.send_burst(seq)
     end
   end
+end
+
+---`gg` and `G`, which with a count go to that line. Arrow keys are all there is to count with, so a line is a row on
+---screen. A terminal ignores the count.
+---@param key "gg"|"G"  what to send without a count
+---@param is_visual? boolean  extend the selection there
+function VimMotion.goto_line(key, is_visual)
+  local keys_of = is_visual and sc.VISUAL or sc.NORMAL
+  local has_count = VimCount.peek() ~= ""
+  local n = math.min(VimCount.get(), LARGEST_COUNT)
+  if not has_count or Window.is_terminal() then return VimMotion.send_raw(keys_of[key]) end
+
+  local keys = { keys_of.gg }
+  -- A one-line field of a file explorer takes no Down: it would move the focus to the files.
+  if not Submap.is_in_explorer_field() then
+    for _ = 2, n do
+      keys[#keys + 1] = keys_of.j
+    end
+    -- Down keeps the column, or ends a line that is shorter than the first one.
+    if not is_visual then keys[#keys + 1] = keys_of["0"] end
+  end
+  send_from_callback(keys, is_visual)
+end
+
+---`ge`, [count] times.
+---@param is_visual? boolean  extend the selection
+function VimMotion.prev_word_end(is_visual)
+  local one_ge = (is_visual and sc.VISUAL or sc.NORMAL).ge
+  ---@cast one_ge Shortcut[]
+  local n = math.min(VimCount.get(), LARGEST_COUNT)
+  if n == 1 then return VimMotion.send_sequence(one_ge) end
+
+  local keys = {}
+  for _ = 1, n do
+    for _, s in ipairs(one_ge) do
+      keys[#keys + 1] = s
+    end
+  end
+  send_from_callback(keys, is_visual)
 end
 
 ---Execute a visual-mode vim motion, always GUI (selection shortcuts never go to terminal).

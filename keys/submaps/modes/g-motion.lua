@@ -6,7 +6,6 @@ local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local common = require("hyprvim.keys.submaps.common")
 
 local send = Hypr.send
-local NM = vim.motion.shortcuts.NORMAL
 local function normal() Submap.enter("NORMAL") end
 
 Submap.define({
@@ -17,11 +16,11 @@ Submap.define({
   catchall = "stay",
   binds = {
     -- stylua: ignore start
-    { "e",          function() vim.motion.send_sequence(NM.ge) normal() end, "Prev end of word" },
+    { "e",          function() vim.motion.prev_word_end() normal() end, "Prev end of word" },
     { "SHIFT + t",  function() send("CTRL", "PAGE_UP")   normal() end, "Prev tab"   },
     { "t",          function() send("CTRL", "PAGE_DOWN") normal() end, "Next tab"   },
-    { "g",          function() vim.motion.send_raw(NM.gg) normal() end, "Doc start"  },
-    { "SHIFT + g",  function() vim.motion.send_raw(NM.G)  normal() end, "Last line"  },
+    { "g",          function() vim.motion.goto_line("gg") normal() end, "Doc start"  },
+    { "SHIFT + g",  function() vim.motion.goto_line("G")  normal() end, "Last line"  },
     { "m",          function() vim.count.clear() vim.marks.list() normal() end, "Marks list" },
     { "h",          function() vim.count.clear() normal() vim.command.show_keys() end, "Key list" },
     { "s",          vim.surround.ask_for_word, "Surround word" },
