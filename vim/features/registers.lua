@@ -138,6 +138,44 @@ local unsettled
 local MIN_SETTLE_MS, YANK_SETTLE_MS, CUT_SETTLE_MS = 30, 150, 200
 local WRITE_SETTLE_MS = 50
 
+-- An app takes the text off the clipboard a moment after the paste key, a slow one this long.
+local PASTE_HOLD_MS = 200
+
+--- @class PasteHold
+--- @field waiters     (fun())[]
+--- @field restore?    fun(done: fun())  puts the old clipboard back once the app has the text; nil once a newer cut or copy owns the clipboard
+--- @field is_restoring boolean
+--- @field is_session_over boolean  what the next session does has to come after the restore of the clipboard
+
+---@type PasteHold|nil set while the app may still have to take the text of a paste over a selection
+local paste_hold
+
+---Keep the text on the clipboard until the app has had time to take it. Call it with the paste key.
+---@param restore? fun(done: fun())  puts the old clipboard back after that
+function Registers.hold_paste(restore)
+  local hold = { waiters = {}, is_session_over = false, is_restoring = false, restore = restore }
+  paste_hold = hold
+  local function release()
+    if paste_hold == hold then paste_hold = nil end
+    for _, waiter in ipairs(hold.waiters) do
+      waiter()
+    end
+  end
+  local function finish()
+    if not hold.restore then return release() end
+    -- It is about to cut or copy, which the restore would overwrite.
+    if Hypr.is_burst_under_way() then return hl.timer(finish, { timeout = MIN_SETTLE_MS, type = "oneshot" }) end
+    hold.is_restoring = true
+    hold.restore(release)
+  end
+  hl.timer(finish, { timeout = PASTE_HOLD_MS, type = "oneshot" })
+end
+
+---Leave the clipboard to a newer cut or copy.
+local function drop_restore()
+  if paste_hold then paste_hold.restore = nil end
+end
+
 ---@param command HyprVimPendingCommand
 ---@param registers table<string, boolean>
 ---@param settle_ms integer
@@ -172,33 +210,12 @@ local function settle_later(command, registers, settle_ms, work)
   end
 
   unsettled = edit
+  drop_restore()
   hl.timer(function()
     is_ready = true
     if #waiters > 0 and not is_long then start() end
   end, { timeout = MIN_SETTLE_MS, type = "oneshot" })
   hl.timer(start, { timeout = settle_ms + command.extra_read_ms, type = "oneshot" })
-end
-
--- An app takes the text off the clipboard a moment after the paste key, a slow one this long.
-local PASTE_HOLD_MS = 200
-
---- @class PasteHold
---- @field waiters     (fun())[]
---- @field is_session_over boolean  what the next session does has to come after the restore of the clipboard
-
----@type PasteHold|nil set while the app may still have to take the text of a paste over a selection
-local paste_hold
-
----Keep the text on the clipboard until the app has had time to take it. Call it with the paste key.
-function Registers.hold_paste()
-  local hold = { waiters = {}, is_session_over = false }
-  paste_hold = hold
-  hl.timer(function()
-    if paste_hold == hold then paste_hold = nil end
-    for _, waiter in ipairs(hold.waiters) do
-      waiter()
-    end
-  end, { timeout = PASTE_HOLD_MS, type = "oneshot" })
 end
 
 ---Whether `cb` has to wait for the app to take the pasted text. Most commands send keys, which the app takes in order,
@@ -208,7 +225,9 @@ end
 ---@return boolean
 local function must_follow_paste(hold, cb)
   if cb == Clipboard.restore_pre_vim then hold.is_session_over = true end
-  return hold.is_session_over or Submap.is_suspended()
+  -- A command with `"_` saves the clipboard first, and would take the pasted text for the user's.
+  local needs_old_clipboard = hold.restore and Registers.get_pending() == "_"
+  return hold.is_session_over or hold.is_restoring or needs_old_clipboard or Submap.is_suspended()
 end
 
 ---Finish the clipboard work of the last cut or copy, and the save of the user's clipboard, then call `cb`. Needed before

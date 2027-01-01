@@ -160,6 +160,7 @@ Submap.define({
       { "SHIFT + y", yank_bol,      "Yank to line start"                      },
       { "p",         paste_and_save, "Paste"                                  },
       { "SHIFT + p", paste_sel,     "Paste, keep registers", { repeating = true } },
+      { "SHIFT + s", vim.surround.ask_for_selection, "Surround"               },
       -- Normal shortcuts passthrough
       { "CTRL + x", passthrough("x"), "Cut",       { repeating = true } },
       { "CTRL + p", passthrough("v"), "Paste",     { repeating = true } },

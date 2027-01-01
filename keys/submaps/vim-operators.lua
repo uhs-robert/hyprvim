@@ -1,5 +1,5 @@
 -- keys/submaps/vim-operators.lua
--- DELETE, CHANGE, YANK operators with nested I/A/G sub-submaps
+-- DELETE, CHANGE, YANK operators with nested I/A/G sub-submaps, and the surround of `ys`
 
 local Submap = require("hyprvim.lib.submap") ---@class HyprVimSubmap
 local vim = require("hyprvim.vim") ---@class Vim
@@ -8,6 +8,7 @@ local count = vim.count
 local reg = vim.registers
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local common = require("hyprvim.keys.submaps.common")
+local CharCapture = require("hyprvim.keys.submaps.char-capture")
 
 local send = Hypr.send
 
@@ -335,6 +336,7 @@ Submap.define({
       { "a",         function() Submap.enter("YANK-AROUND") end, "+Around" },
       { "SHIFT + a", function() Submap.enter("YANK-AROUND") end },
       { "g",         function() count.clear() Submap.enter("YANK-GOTO") end, "+Go" },
+      { "s",         function() Submap.enter("SURROUND") end, "+Surround" },
       -- stylua: ignore end
     }
     add_find_rows(rows, { key = "y", return_mode = "NORMAL", apply = yank("NORMAL") })
@@ -347,3 +349,76 @@ Submap.define({
 }).setup()
 
 make_sub_submaps("YANK", yank("NORMAL"), yank("NORMAL"), yank("NORMAL"), yank("NORMAL"))
+
+-- ---------------------------------------------------------------------------
+-- SURROUND (`ys`)
+-- ---------------------------------------------------------------------------
+
+---Ask for the delimiter of the text that a motion covers. The text is selected only once the delimiter is typed, so a
+---cancel leaves the cursor where it is.
+---@param keys_of_motion fun(): Shortcut[]
+---@return fun()
+local function surround(keys_of_motion)
+  return function() vim.surround.ask("motion", keys_of_motion()) end
+end
+
+---@param sel Shortcut
+---@return fun(): Shortcut[]
+local function repeated(sel)
+  return function() return repeated_keys(sel) end
+end
+
+Submap.define({
+  name = "SURROUND",
+  operator = true,
+  escape = "NORMAL",
+  back = "YANK",
+  catchall = "stay",
+  binds = function()
+    local rows = {
+      -- stylua: ignore start
+      { "w",         surround(repeated(SEL.next_word)), "Next word" },
+      { "SHIFT + w", surround(repeated(SEL.next_word)) },
+      -- As `w`, because the blanks at the ends stay outside: `SEL.word_end` cuts off a letter where Ctrl+Right stops at
+      -- the end of a word.
+      { "e",         surround(repeated(SEL.next_word)), "Next end of word" },
+      { "SHIFT + e", surround(repeated(SEL.next_word)) },
+      { "s",         surround(line_keys), "Line" },
+      { "SHIFT + 4", surround(function() count.clear() return { SEL.to_eol } end), "End of line" },
+      { "i",         function() Submap.enter("SURROUND-INSIDE") end, "+Inner" },
+      { "SHIFT + i", function() Submap.enter("SURROUND-INSIDE") end },
+      { "a",         function() Submap.enter("SURROUND-AROUND") end, "+Around" },
+      { "SHIFT + a", function() Submap.enter("SURROUND-AROUND") end },
+      -- stylua: ignore end
+    }
+    add_count_rows(rows)
+    for _, row in ipairs(footer) do
+      table.insert(rows, row)
+    end
+    return rows
+  end,
+}).setup()
+
+for _, name in ipairs({ "SURROUND-INSIDE", "SURROUND-AROUND" }) do
+  Submap.define({
+    name = name,
+    operator = true,
+    escape = "NORMAL",
+    back = "SURROUND",
+    catchall = "stay",
+    binds = {
+      { "w", vim.surround.ask_for_word, "Word" },
+      { "SHIFT + w", vim.surround.ask_for_word },
+      table.unpack(footer),
+    },
+  }).setup()
+end
+
+CharCapture.define({
+  name = vim.surround.CHAR_MODE,
+  on_char = vim.surround.take,
+  on_cancel = vim.surround.cancel,
+  on_exit = vim.surround.on_mode_exit,
+})
+-- The text belongs to the window it was typed in.
+Submap.registry[vim.surround.CHAR_MODE].on_other_window = "NORMAL"

@@ -90,6 +90,60 @@ Two more differences from Vim:
 
 **Note:** Registers are stored in tmpfs and cleared on reboot.
 
+## 🎁 Surround
+
+Put text between brackets, quotes or tags, as the [vim-surround](https://github.com/tpope/vim-surround) plugin does. Type the key, then the delimiter.
+
+| Key                  | Mode             | What goes between the delimiters                                 |
+| -------------------- | ---------------- | ---------------------------------------------------------------- |
+| `ysiw`, `ysaw`, `gs` | NORMAL           | The word under the cursor, with a count more words               |
+| `ysw`, `yse`         | NORMAL           | From the cursor to the end of the word, with a count more words  |
+| `ys$`                | NORMAL           | From the cursor to the end of the line                           |
+| `yss`                | NORMAL           | The line without the blanks at its ends, with a count more lines |
+| `S`, `gs`            | VISUAL           | The selection                                                    |
+| `S`, `gs`            | Line-wise visual | The lines, with the delimiters on lines of their own             |
+
+| Delimiter                             | Result for `word`                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `)` or `b`, `]` or `r`, `}` or `B`    | `(word)`, `[word]`, `{word}`                                                                           |
+| `(`, `[`, `{`                         | `( word )`, `[ word ]`, `{ word }`                                                                     |
+| `>` or `a`                            | `<word>`                                                                                               |
+| A quote, other punctuation or a digit | The same on both sides: `"word"`, `*word*`                                                             |
+| `t` or `<`                            | Asks for a tag in a popup: `div class="x"` gives `<div class="x">word</div>`, `br/` gives `<br />word` |
+
+```text
+ysiw)       - (word)
+yss"        - "the whole line"
+ys2wb       - (two words)
+veS]        - [word]
+VSt div     - <div> above the line and </div> below it, the line indented by a tab
+```
+
+`ESC`, or a letter that is no delimiter, cancels and leaves the text as it is. So does an empty tag, or a key with nothing selected and no text found. All of them end in NORMAL. One undo takes a surround back, and the registers stay as they are.
+
+Differences from Vim and the plugin:
+
+- `gs` is HyprVim's own. In Vim's NORMAL it sleeps for a second, and the plugin does not have it
+- `ys` takes only the motions in the table. `b`, `0`, `f`, `t`, paragraphs and the others are left out, and so are `yS` and `gS`. The plugin's `ds` and `cs`, which delete and change delimiters, are not there either
+- The cursor ends on the opening delimiter only when the text is on one line. After text over several lines, and after text with Hebrew, Arabic, Hindi or a related script, it is behind the closing one
+- In Firefox the cursor stops one character further right for each row that wrapped text on one line goes on to
+- The text is pasted back as plain text, so bold, links and other formatting of it are lost
+- The plugin's `l`, `f`, `F`, `T`, `p` and `s`, and a space before the delimiter, do nothing here. `\` and `:` go on both sides like other punctuation, while the plugin asks for a LaTeX environment or puts a `:` only in front
+- `ys` also leaves blanks at the start of the text outside, as `yss` does. The plugin does that only at the end. `S` keeps all blanks inside, and in LibreOffice Writer and Qt apps `w` and `e` select the blank after the word too
+- The tag needs `RETURN`. In the plugin a `>` ends it as well
+- A line is a row on screen, so `yss` and line-wise visual mode take a row of wrapped text
+- If the last of the lines is empty it stays below the closing delimiter. In the plugin that takes its place
+
+How it works, and what follows from that:
+
+- HyprVim copies the text and pastes it back with the delimiters. Keys typed meanwhile are ignored. That is about 0.2 seconds, 0.4 when nothing is selected, and longer on a busy machine. `ESC` before the paste cancels it
+- Your clipboard is back 0.2 seconds after the paste, text and images alike. Copied files come back only as their paths, and text only without its formatting. A `p`, or another surround, typed in that time waits for it
+- If the app does not hand over the whole text within 0.3 seconds, or you go to another window, nothing changes
+- An app that hangs for more than 0.1 seconds right at the paste can put the text next to the old one, or paste what was on your clipboard before. One undo brings the text back
+- When you type a tag for a selection, the popup has the focus. If the app drops or changes the selection then, nothing changes
+- In a terminal, and in the text fields of a file explorer, nothing happens
+- In a field for one line, line-wise visual mode still adds line breaks, which the app can drop or show
+
 ## ✏️ Edit Text in Vim/Nvim
 
 Sometimes the Vim-mode layer just doesn't cut it, for when you need macros and the full power of Vim.

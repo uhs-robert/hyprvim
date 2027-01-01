@@ -427,35 +427,93 @@ function Visual.take_selection(holds_no_keys, cb)
   end, { with_primary = true, keeps_image = true })
 end
 
+-- GTK 4 and Writer read the clipboard while they go on with the next keys. An arrow sent at once would let go of the
+-- selection, and the paste would put the text in next to it. No app tells when it is done.
+local PASTE_MS = 100
+
+---Put the old clipboard back, unless something else has changed it since.
+---@param previous string
+---@param pasted string  what this edit put there
+---@param done fun()
+local function put_back(previous, pasted, done)
+  Clipboard.holds(pasted, function(is_unchanged)
+    if not is_unchanged then return done() end
+    Clipboard.write(previous, nil, done)
+  end)
+end
+
 --- @class SelectionReplacement
---- @field transform fun(selected: string|nil): string|nil  the text to paste over the selection; "" deletes it, nil leaves it. It gets nil when nothing is selected or the app gives no text
+--- @field transform fun(selected: string|nil): string|nil, Shortcut[]|nil  the text to paste over the selection ("" deletes it, nil leaves it), and keys that make the selection smaller first. It gets nil when nothing is selected or the app gives no text
 --- @field has_moved boolean  see `tell_selection`
 --- @field prepare? fun(cb: fun())  runs once the selection is read, before anything else can change the primary selection
 --- @field on_paste? fun(selected: string|nil)  called with the paste key
+--- @field keys_after? fun(): Shortcut[]  sent once the app has had time to put the text in; the keys are held until then
+--- @field keeps_clipboard? boolean  put back what was on the clipboard, also an image
+--- @field needs_selection? boolean  pasting with nothing selected would put in text that is there already, so a doubt leaves it as it is
 
 ---Replace the selection with what `transform` makes of it. Not for a terminal, see `Visual.delete_lines`.
 ---The paste is one key, so one undo brings the selection back. Nothing changes if the app hands over only a part of it.
 ---@param edit SelectionEdit
 ---@param replacement SelectionReplacement
-local function replace_selection(edit, replacement)
+---@param extra_ms? integer  more time for the app to copy
+local function replace_selection(edit, replacement, extra_ms)
+  ---@param text string  on the clipboard by now; "" deletes the selection
+  ---@param selected string|nil
+  ---@param shrinking_keys? Shortcut[]
+  local function paste(text, selected, shrinking_keys)
+    if not edit.may_go_on() then return edit.give_up() end
+    for _, key in ipairs(shrinking_keys or {}) do
+      edit.send(key)
+    end
+    local is_delete = text == ""
+    edit.send(is_delete and { "", "Delete" } or { "CTRL", "v" })
+    if replacement.on_paste then replacement.on_paste(selected) end
+    if not is_delete then
+      local restore = replacement.keeps_clipboard and function(done) put_back(edit.previous, text, done) end
+      Registers.hold_paste(restore or nil)
+    end
+    -- From here on the mode ends because the edit is done, not cancelled.
+    edit.has_selection = false
+    local function finish()
+      if running == edit then
+        running = nil
+        Hypr.normal()
+      end
+      edit.release_clipboard()
+    end
+    if not replacement.keys_after then return finish() end
+    hl.timer(function()
+      if edit.may_go_on() then
+        for _, key in ipairs(replacement.keys_after()) do
+          edit.send(key)
+        end
+      end
+      finish()
+    end, { timeout = PASTE_MS, type = "oneshot" })
+  end
+
   ---@param selected string|nil  nil when nothing is selected or that is unknown
   ---@param is_unanswered? boolean  the app has copied nothing, and may still do so if it hangs
   local function replace(selected, is_unanswered)
-    local text = replacement.transform(selected)
+    local text, shrinking_keys = replacement.transform(selected)
     local is_delete = text == ""
     if not text or is_delete and not selected then return edit.give_up() end
     -- If a late copy is on the clipboard by then, the paste puts the selection in place of itself, and no text is lost.
     local on_clipboard = is_delete and selected or text
     -- Urgent, because the keys are held, and the late copy of a hanging app would be overwritten.
-    Clipboard.write(on_clipboard, is_unanswered and HAS_TEXT or nil, function()
-      if not edit.may_go_on() then return edit.give_up() end
-      edit.send(is_delete and { "", "Delete" } or { "CTRL", "v" })
-      if replacement.on_paste then replacement.on_paste(selected) end
-      if not is_delete then Registers.hold_paste() end
-      -- The mode ends here because the edit is done, not cancelled.
-      running = nil
-      Hypr.normal()
-      edit.release_clipboard()
+    local unless = is_unanswered and HAS_TEXT or nil
+    if not replacement.keeps_clipboard then
+      return Clipboard.write(on_clipboard, unless, function() paste(text, selected, shrinking_keys) end, true)
+    end
+    Clipboard.write(on_clipboard, unless, function()
+      Clipboard.holds(on_clipboard, function(is_ready)
+        if not is_ready then
+          -- Another program has just copied something. It would take the place of the selection, and it stays.
+          edit.previous = nil
+          return edit.give_up()
+        end
+        paste(text, selected, shrinking_keys)
+      end)
     end, true)
   end
 
@@ -465,15 +523,48 @@ local function replace_selection(edit, replacement)
     prepare(function()
       if not edit.may_go_on() then return edit.give_up() end
       if not text then return replace(nil, true) end
-      tell_selection(
-        edit,
-        text,
-        replacement.has_moved,
-        result.is_primary == true,
-        function(is_selection) replace(is_selection and text or nil) end
-      )
+      local is_primary = result.is_primary == true
+      local function go_on()
+        tell_selection(
+          edit,
+          text,
+          replacement.has_moved,
+          is_primary,
+          function(is_selection) replace(is_selection and text or nil) end
+        )
+      end
+      if is_primary or not replacement.needs_selection then return go_on() end
+      -- `tell_selection` takes the copied line for a selection when it has only one character.
+      if #FindChar.caret_steps(text:sub(1, 100)) == 1 then return edit.give_up() end
+      -- Another program can have copied this text just now.
+      Visual.copy_selection(edit.window, edit.may_go_on, function(again)
+        if again ~= text or not edit.may_go_on() then return edit.give_up() end
+        go_on()
+      end)
     end)
-  end, { with_primary = true })
+  end, { with_primary = true, keeps_image = replacement.keeps_clipboard, extra_ms = extra_ms })
+end
+
+---Replace the selection, or the text that some keys select first. Ends in NORMAL.
+---@param replacement SelectionReplacement
+---@param selecting_keys? Shortcut[]
+function Visual.transform_selection(replacement, selecting_keys)
+  local edit = Visual.begin_edit(not selecting_keys)
+  if not edit then return Hypr.normal() end
+  if not selecting_keys then return replace_selection(edit, replacement) end
+  -- The app can still be busy with the last paste.
+  Registers.settle_for_write(function()
+    if not edit.may_go_on() then return edit.give_up() end
+    -- Without keys of its own: when the focus has moved, the burst would send a Left to the other window.
+    Hypr.send_burst({}, function()
+      if not edit.may_go_on() then return edit.give_up() end
+      for _, key in ipairs(selecting_keys) do
+        edit.send(key)
+      end
+      edit.has_selection = true
+      replace_selection(edit, replacement, #selecting_keys * MS_PER_KEY)
+    end, edit.give_up)
+  end)
 end
 
 ---Paste over the selection and save the text that goes, as `p` does. If the app copies nothing, the text is pasted and

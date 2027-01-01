@@ -48,6 +48,7 @@ local Vim = {
   find        = features.find,
   find_char   = features.find_char,
   replace     = features.replace,
+  surround    = features.surround,
   -- commands
   command     = commands.command,
   editor      = commands.editor,

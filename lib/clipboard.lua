@@ -93,6 +93,24 @@ end
 ---@param text string
 function Clipboard.write_primary(text) write_selection("--primary ", text) end
 
+---Ask whether the clipboard holds exactly this text. An app that does not hand it over in time counts as no.
+---@param text string
+---@param cb fun(is_same: boolean)
+function Clipboard.holds(text, cb)
+  local path = Utils.tmp_path("clip")
+  local file = io.open(path, "w")
+  if not file then return cb(false) end
+  file:write(text)
+  file:close()
+  local quoted = Utils.sh_escape(path)
+  -- The file goes when the clipboard holds something else.
+  local command = ("timeout 0.3 wl-paste --type text --no-newline 2>/dev/null | cmp -s - %s || rm -f %s"):format(
+    quoted,
+    quoted
+  )
+  run_then(command, function() cb(os.remove(path) ~= nil) end)
+end
+
 -- Bumped to void a save that is still waiting for wl-paste.
 local save_generation = 0
 -- Whether the newest save is still waiting; its file only appears some time after it starts.
