@@ -402,22 +402,31 @@ local function resolve_binds(binds)
 end
 
 --- Merge user keymap overrides for a named submap on top of built-in binds.
---- User entries with a matching key replace the built-in entry, however they spell it; new keys are appended.
+--- User entries with a matching key replace the built-in entry, in a menu however they spell it; new keys are appended.
 --- @param name         string
 --- @param builtin      table[]|nil
+--- @param is_menu      boolean
 --- @return table[]
-local function merge_user_keymaps(name, builtin)
+local function merge_user_keymaps(name, builtin, is_menu)
   local cfg = require("hyprvim.config") --[[@as HyprVimConfig]]
   local user = cfg.keymaps and cfg.keymaps[name]
   if not user or #user == 0 then return builtin or {} end
 
-  local is_overridden = Bind.chords_of(user)
+  local overridden = {}
+  for _, row in ipairs(user) do
+    local keys = type(row[1]) == "table" and row[1] or { row[1] }
+    for _, k in ipairs(keys) do
+      overridden[k] = true
+    end
+  end
+  local is_bound_by_user = Bind.chords_of(user)
+
   local result = {}
   for _, row in ipairs(builtin or {}) do
     local keys = type(row[1]) == "table" and row[1] or { row[1] }
     local skip = false
     for _, k in ipairs(keys) do
-      if is_overridden(k) then
+      if overridden[k] or is_menu and is_bound_by_user(k) then
         skip = true
         break
       end
@@ -501,9 +510,8 @@ end
 --- @param rows       table[]
 --- @param on_unknown fun()
 local function add_unknown_keys(rows, on_unknown)
-  local is_bound = Bind.chords_of(rows)
-  for _, chord in ipairs(Bind.answer_chords()) do
-    if not is_bound(chord) then rows[#rows + 1] = { chord, on_unknown } end
+  for _, chord in ipairs(Bind.free_answer_chords(rows)) do
+    rows[#rows + 1] = { chord, on_unknown }
   end
 end
 
@@ -584,7 +592,8 @@ function Submap.define(spec)
 
     hl.define_submap(spec.name, function()
       local catchall = normalize_catchall(spec)
-      local raw_binds = apply_individual_oneshots(merge_user_keymaps(spec.name, resolve_binds(spec.binds)) or {}, exit)
+      local raw_binds =
+        apply_individual_oneshots(merge_user_keymaps(spec.name, resolve_binds(spec.binds), is_menu) or {}, exit)
       local binds = catchall == "reset" and wrap_oneshot(raw_binds, M.exit) or raw_binds
       local is_bound = Bind.chords_of(binds)
       -- A key that the user's keymaps give to a menu does only what they say. In a mode ESCAPE still has to lead out.
