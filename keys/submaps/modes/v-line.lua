@@ -194,7 +194,11 @@ Submap.define({
 
 Submap.define({
   name = "G-VLINE",
-  escape = "V-LINE",
+  escape = function()
+    -- V-LINE keeps the count when it comes back from here, for a `oneshot` bind of the user's as well.
+    count.clear()
+    Submap.enter("V-LINE")
+  end,
   back = "previous",
   catchall = "cancel",
   binds = function()

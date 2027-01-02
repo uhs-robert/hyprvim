@@ -318,9 +318,19 @@ end
 --- @return table|nil
 local function without_command(leave)
   is_cancelling = true
-  local result = leave()
+  local is_ok, result = pcall(leave)
   is_cancelling = false
+  if not is_ok then error(result, 0) end
   return result
+end
+
+--- Drop the count and register of a command that has just been cancelled. In a menu a command is still being typed, or
+--- as in F-CHAR it can be running.
+local function drop_unless_in_menu()
+  local spec = Submap.registry[Submap.current]
+  if spec and spec.catchall == "cancel" then return end
+  require("hyprvim.vim.lib.count").clear()
+  require("hyprvim.vim.features.registers").cancel_pending()
 end
 
 --- Cancel the command that a menu belongs to, as vim does: its count and register go too.
@@ -328,11 +338,7 @@ end
 --- @return table|nil
 local function cancel(spec)
   local result = without_command(function() return Submap.exit(spec) end)
-  -- F-CHAR stays on while a find runs, and that one still needs its register.
-  if Submap.current ~= spec.name then
-    require("hyprvim.vim.lib.count").clear()
-    require("hyprvim.vim.features.registers").clear_pending()
-  end
+  drop_unless_in_menu()
   return result
 end
 
@@ -583,8 +589,14 @@ function Submap.define(spec)
   end
 
   function M.back()
-    if is_menu then return without_command(go_back) end
-    return go_back()
+    if not is_menu then return go_back() end
+    local result = without_command(go_back)
+    drop_unless_in_menu()
+    return result
+  end
+
+  local function on_unknown_key()
+    if not require("hyprvim.hypr").is_command_finishing() then return M.exit() end
   end
 
   function M.setup()
@@ -608,7 +620,7 @@ function Submap.define(spec)
         end
       end
 
-      if is_menu then add_unknown_keys(binds, M.exit) end
+      if is_menu then add_unknown_keys(binds, on_unknown_key) end
       Bind.keys(binds)
       bind_catchall(catchall, M.exit, spec)
     end)

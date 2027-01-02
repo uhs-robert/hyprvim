@@ -16,8 +16,6 @@ local function static_rows(name)
   if name == "DELETE-MARK" then
     table.insert(rows, { "DELETE", function() marks.clear() end, "Clear all marks" })
     table.insert(rows, { "SHIFT + DELETE", function() marks.clear() end })
-  else
-    table.insert(rows, { "BackSpace", function() marks.dispatch_after() end })
   end
   if name == "MARKS" then
     table.insert(rows, { "APOSTROPHE", function() marks.jump_last() end, "Last window" })
@@ -44,7 +42,7 @@ local function mark_rows(action, only_existing)
     table.insert(rows, {
       key,
       function()
-        if only_existing and not marks.all()[c] then vim.registers.clear_pending() end
+        if only_existing and not marks.all()[c] then vim.registers.cancel_pending() end
         action(c)
       end,
       -- The name itself, which the key list folds into one row.

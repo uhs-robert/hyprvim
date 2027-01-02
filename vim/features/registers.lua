@@ -63,6 +63,22 @@ end
 ---Clear the pending register without reading it.
 function Registers.clear_pending() os.remove(pending_path()) end
 
+---Drop the pending register with a command that is cancelled. A complete command typed before it keeps its register.
+function Registers.cancel_pending()
+  Hypr.put_register_aside(Registers.get_pending())
+  Registers.clear_pending()
+end
+
+---@param command HyprVimPendingCommand
+---@return string
+local function take_register(command)
+  -- The pending one then belongs to a later command.
+  if command.register then return command.register end
+  local reg = Registers.get_pending()
+  Registers.clear_pending()
+  return reg
+end
+
 ---Save content to a register. No-op for the read-only `/` register.
 ---@param name string register name
 ---@param content string
@@ -385,8 +401,7 @@ function Registers.handle_yank(mods, key, opts, command, was_selected)
     return Hypr.send_burst({}, function(started) Registers.handle_yank(mods, key, opts, started, true) end)
   end
   opts = opts or {}
-  local reg = Registers.get_pending()
-  Registers.clear_pending()
+  local reg = take_register(command)
   require("hyprvim.whichkey").cancel_pending()
 
   local function copy()
@@ -427,8 +442,7 @@ function Registers.handle_delete(return_mode, command, is_chars, kind, was_selec
     )
   end
   kind = kind or {}
-  local reg = Registers.get_pending()
-  Registers.clear_pending()
+  local reg = take_register(command)
   require("hyprvim.whichkey").cancel_pending()
 
   local function cut()
