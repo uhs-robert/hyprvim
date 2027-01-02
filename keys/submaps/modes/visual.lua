@@ -38,7 +38,7 @@ end
 local function yank_line()
   Hypr.send_burst({}, function(command)
     -- An `I` or `A` typed right behind has entered INSERT, where the next letter would replace the line.
-    if not command.is_current() then return reg.clear_pending() end
+    if reg.is_selection_released() then return reg.clear_pending() end
     Hypr.send_all(SEL.line_from_end)
     reg.handle_yank("CTRL", "c", { collapse = true }, command)
   end)
