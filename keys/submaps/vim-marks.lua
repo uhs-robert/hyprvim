@@ -36,7 +36,7 @@ end
 --- Whether a mark is set is checked when its key is pressed. The binds then never go stale, and the submap is defined
 --- only once: Hyprland adds the binds of a repeated hl.define_submap to the old ones, so each key would run again.
 --- @param action        fun(c: string)
---- @param only_existing boolean  true: the key of an unset mark does nothing
+--- @param only_existing boolean  true: the key of an unset mark cancels the command, and `action` says that it is not set
 local function mark_rows(action, only_existing)
   local rows = {}
 
@@ -44,7 +44,7 @@ local function mark_rows(action, only_existing)
     table.insert(rows, {
       key,
       function()
-        if only_existing and not marks.all()[c] then return end
+        if only_existing and not marks.all()[c] then vim.registers.clear_pending() end
         action(c)
       end,
       -- The name itself, which the key list folds into one row.
@@ -74,7 +74,7 @@ local function mark_submap(name, action, only_existing)
     kind = "picker",
     escape = function() marks.dispatch_after() end,
     back = false,
-    catchall = "stay",
+    catchall = "cancel",
     binds = function()
       local rows = static_rows(name)
       for _, row in ipairs(mark_rows(action, only_existing)) do

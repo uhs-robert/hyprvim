@@ -82,7 +82,8 @@ local delete_lines = delete_lines_or(function()
   normal()
 end)
 
--- Whether a key other than a digit was typed since `v`. Without one nothing is selected, unless the mouse did it.
+-- Whether a key other than a digit was typed since `v`. Without one nothing is selected, unless the mouse did it. A menu
+-- that was opened and cancelled does not count.
 local has_moved = false
 
 ---Return a bind row that notes its key as typed.
@@ -152,7 +153,7 @@ Submap.define({
   sticky = true,
   on_enter = function(ctx)
     count.clear()
-    has_moved = ctx.from ~= "NORMAL"
+    if not ctx.is_cancelled then has_moved = ctx.from ~= "NORMAL" end
     if not KEEPS_SELECTION[ctx.from] then lm.begin_selection() end
   end,
   escape = function()
@@ -231,9 +232,10 @@ Submap.define({
       { "SHIFT + a", append_at_end,   "Insert after selection" },
       -- stylua: ignore end
     }
-    local asks_if_moved = { p = true, ["SHIFT + i"] = true }
+    -- `p` and `I` ask whether there was a move. `g`, `i` and `a` only open a menu, which can be cancelled.
+    local is_no_move = { p = true, ["SHIFT + i"] = true, g = true, i = true, a = true }
     for i, row in ipairs(rows) do
-      if not asks_if_moved[row[1]] then rows[i] = noting_move(row) end
+      if not is_no_move[row[1]] then rows[i] = noting_move(row) end
     end
     for i = 1, 9 do
       table.insert(rows, { tostring(i), function() count.append(tostring(i)) end })
@@ -250,7 +252,7 @@ Submap.define({
 -- ---------------------------------------------------------------------------
 
 ---@param name        string   submap name
----@param parent_name string   submap to return to after selection
+---@param parent_name string   submap to return to, with the object selected or the old selection kept
 ---@param objects     { [1]: string, [2]: Shortcut[], [3]: string, [4]: Shortcut }[]  { key, seq, label, ext }
 local function visual_text_object(name, parent_name, objects)
   local parent = Submap.switch(parent_name)
@@ -271,9 +273,9 @@ local function visual_text_object(name, parent_name, objects)
   end
   Submap.define({
     name = name,
-    escape = "NORMAL",
+    escape = parent_name,
     back = "previous",
-    catchall = "stay",
+    catchall = "cancel",
     binds = binds,
   }).setup()
 end

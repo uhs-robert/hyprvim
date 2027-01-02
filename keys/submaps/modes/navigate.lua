@@ -270,7 +270,7 @@ local function define_goto(name, parent, mods, on_other_window)
     operator = true,
     on_other_window = on_other_window,
     escape = parent,
-    catchall = "stay",
+    catchall = "cancel",
     binds = {
       {
         "g",

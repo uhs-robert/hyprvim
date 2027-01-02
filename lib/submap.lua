@@ -52,6 +52,7 @@ function Submap.may_edit() return not Config.auto_insert or not App.is_navigate(
 --- @field current  string
 --- @field previous string|nil
 --- @field submaps  table
+--- @field is_cancelled? boolean  for on_enter: a menu was left without running any of its keys
 --- @field [string] any
 
 --- @class SubmapSpec
@@ -62,7 +63,7 @@ function Submap.may_edit() return not Config.auto_insert or not App.is_navigate(
 --- @field enter?    string|string[]
 --- @field escape?   "reset"|"previous"|string|false|fun(ctx: SubmapContext): table|nil  Exit on ESCAPE; defaults to "reset"
 --- @field back?     "escape"|"previous"|string|false|fun(ctx: SubmapContext)  BackSpace target; default mirrors escape; "previous" = history via Submap.back(); false = no bind
---- @field catchall? "stay"|"reset"|false|fun(ctx: SubmapContext)   Unbound-key policy; defaults to false
+--- @field catchall? "stay"|"cancel"|"reset"|false|fun(ctx: SubmapContext)   Unbound-key policy; defaults to false. "cancel" is for a menu that waits for a key: an unknown one does what ESCAPE does
 --- @field on_enter? fun(ctx: SubmapContext)
 --- @field on_exit?  fun(ctx: SubmapContext)
 --- @field binds?    table[]|fun(): table[]
@@ -74,6 +75,9 @@ function Submap.may_edit() return not Config.auto_insert or not App.is_navigate(
 --- @field enter fun()
 --- @field back  fun()
 --- @field setup fun()
+
+--- Whether a menu is being left without running any of its keys.
+local is_cancelling = false
 
 --- Build a context table, optionally merged with extra fields.
 --- @param extra table|nil
@@ -271,7 +275,9 @@ function Submap.enter(name, opts)
 
   go_live(name)
 
-  if next_spec.on_enter then next_spec.on_enter(context({ from = prev_name, to = name, spec = next_spec })) end
+  if next_spec.on_enter then
+    next_spec.on_enter(context({ from = prev_name, to = name, spec = next_spec, is_cancelled = is_cancelling }))
+  end
 end
 
 --- Return to the global (reset) submap, firing the current submap's exit hook.
@@ -305,6 +311,29 @@ function Submap.exit(spec)
   if type(escape) == "string" then return Submap.enter(escape) end
   if type(escape) == "function" then return escape(context({ spec = spec })) end
   return Submap.reset()
+end
+
+--- Leave a menu through `leave`, which runs none of its keys.
+--- @param leave fun(): table|nil
+--- @return table|nil
+local function without_command(leave)
+  is_cancelling = true
+  local result = leave()
+  is_cancelling = false
+  return result
+end
+
+--- Cancel the command that a menu belongs to, as vim does: its count and register go too.
+--- @param spec SubmapSpec
+--- @return table|nil
+local function cancel(spec)
+  local result = without_command(function() return Submap.exit(spec) end)
+  -- F-CHAR stays on while a find runs, and that one still needs its register.
+  if Submap.current ~= spec.name then
+    require("hyprvim.vim.lib.count").clear()
+    require("hyprvim.vim.features.registers").clear_pending()
+  end
+  return result
 end
 
 --- Return a function that switches to a named submap.
@@ -373,7 +402,7 @@ local function resolve_binds(binds)
 end
 
 --- Merge user keymap overrides for a named submap on top of built-in binds.
---- User entries with a matching key replace the built-in entry; new keys are appended.
+--- User entries with a matching key replace the built-in entry, however they spell it; new keys are appended.
 --- @param name         string
 --- @param builtin      table[]|nil
 --- @return table[]
@@ -382,20 +411,13 @@ local function merge_user_keymaps(name, builtin)
   local user = cfg.keymaps and cfg.keymaps[name]
   if not user or #user == 0 then return builtin or {} end
 
-  local overridden = {}
-  for _, row in ipairs(user) do
-    local keys = type(row[1]) == "table" and row[1] or { row[1] }
-    for _, k in ipairs(keys) do
-      overridden[k] = true
-    end
-  end
-
+  local is_overridden = Bind.chords_of(user)
   local result = {}
   for _, row in ipairs(builtin or {}) do
     local keys = type(row[1]) == "table" and row[1] or { row[1] }
     local skip = false
     for _, k in ipairs(keys) do
-      if overridden[k] then
+      if is_overridden(k) then
         skip = true
         break
       end
@@ -473,6 +495,18 @@ local function wrap_oneshot(rows, exit_fn)
   return wrapped
 end
 
+--- Bind every key that the rows of a menu leave free to `on_unknown`. Not done with a catchall function: Hyprland runs a
+--- catchall for a Shift on its way to `G`, a click and the wheel as well. Without a description the binds stay out of the
+--- which-key HUD and the key list.
+--- @param rows       table[]
+--- @param on_unknown fun()
+local function add_unknown_keys(rows, on_unknown)
+  local is_bound = Bind.chords_of(rows)
+  for _, chord in ipairs(Bind.answer_chords()) do
+    if not is_bound(chord) then rows[#rows + 1] = { chord, on_unknown } end
+  end
+end
+
 --- Mouse buttons (left, right, middle, side, extra, forward, back, task) and wheel directions, in Hyprland's bind
 --- names.
 local mouse_inputs = {
@@ -491,14 +525,14 @@ local mouse_inputs = {
 }
 
 --- Register the catchall bind for a submap.
---- @param catchall "stay"|"reset"|false|fun(ctx: SubmapContext)
+--- @param catchall "stay"|"cancel"|"reset"|false|fun(ctx: SubmapContext)
 --- @param exit_fn  fun()
 --- @param spec     SubmapSpec
 local function bind_catchall(catchall, exit_fn, spec)
   local opts = { release = true, ignore_mods = true }
-  if catchall == "stay" then
-    -- Hyprland 0.57 also runs a catchall on mouse button and wheel events, so a "stay" catchall swallowed every click
-    -- and scroll. A bind that matches stops the catchall, and non_consuming hands the event on to the window.
+  if catchall == "stay" or catchall == "cancel" then
+    -- Hyprland 0.57 also runs a catchall on mouse button and wheel events, so this catchall swallowed every click and
+    -- scroll. A bind that matches stops the catchall, and non_consuming hands the event on to the window.
     for _, input in ipairs(mouse_inputs) do
       hl.bind(input, hl.dsp.no_op(), { ignore_mods = true, non_consuming = true, transparent = true })
     end
@@ -521,9 +555,15 @@ function Submap.define(spec)
 
   function M.enter() Submap.enter(spec.name) end
 
-  function M.exit() return Submap.exit(spec) end
+  local is_menu = spec.catchall == "cancel"
+  local function exit() return Submap.exit(spec) end
 
-  function M.back()
+  function M.exit()
+    if is_menu then return cancel(spec) end
+    return exit()
+  end
+
+  local function go_back()
     local back = spec.back
     if back == nil then return M.exit() end
     if back == false then return end
@@ -534,26 +574,33 @@ function Submap.define(spec)
     M.exit()
   end
 
+  function M.back()
+    if is_menu then return without_command(go_back) end
+    return go_back()
+  end
+
   function M.setup()
     if spec.enter then Bind.key(spec.enter, M.enter, spec.desc or ("+" .. spec.name)) end
 
     hl.define_submap(spec.name, function()
       local catchall = normalize_catchall(spec)
-      local raw_binds =
-        apply_individual_oneshots(merge_user_keymaps(spec.name, resolve_binds(spec.binds)) or {}, M.exit)
+      local raw_binds = apply_individual_oneshots(merge_user_keymaps(spec.name, resolve_binds(spec.binds)) or {}, exit)
       local binds = catchall == "reset" and wrap_oneshot(raw_binds, M.exit) or raw_binds
-
-      Bind.keys(binds)
+      local is_bound = Bind.chords_of(binds)
+      -- A key that the user's keymaps give to a menu does only what they say. In a mode ESCAPE still has to lead out.
+      local function is_free(key) return not (is_menu and is_bound(key)) end
 
       if spec.escape ~= false then
-        Bind.key("ESCAPE", M.exit, "Exit " .. spec.name)
-        if spec.back ~= false then
+        if is_free("ESCAPE") then binds[#binds + 1] = { "ESCAPE", M.exit, "Exit " .. spec.name } end
+        if spec.back ~= false and is_free("BackSpace") then
           local back_opts = catchall == "reset" and Bind.leave_submap_opts() or nil
           local back_label = type(spec.back) == "string" and ("Back to " .. spec.back) or ("Exit " .. spec.name)
-          Bind.key("BackSpace", M.back, back_label, back_opts)
+          binds[#binds + 1] = { "BackSpace", M.back, back_label, back_opts }
         end
       end
 
+      if is_menu then add_unknown_keys(binds, M.exit) end
+      Bind.keys(binds)
       bind_catchall(catchall, M.exit, spec)
     end)
   end

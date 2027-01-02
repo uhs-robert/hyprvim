@@ -19,7 +19,6 @@ local send = Hypr.send
 local VS = motion.shortcuts.VISUAL
 local SEL = motion.shortcuts.SELECT
 local function normal() Submap.enter("NORMAL") end
-local function vline() Submap.enter("V-LINE") end
 
 ---Return an action for a bind of `mode` that sends keys and then goes to `next_mode`. On key-up Hyprland runs such a bind
 ---once more, and an `I` or `A` typed in between has entered INSERT by then.
@@ -195,13 +194,9 @@ Submap.define({
 
 Submap.define({
   name = "G-VLINE",
-  escape = function()
-    count.clear()
-    reg.clear_pending()
-    vline()
-  end,
+  escape = "V-LINE",
   back = "previous",
-  catchall = "stay",
+  catchall = "cancel",
   binds = function()
     local rows = {
     -- stylua: ignore start

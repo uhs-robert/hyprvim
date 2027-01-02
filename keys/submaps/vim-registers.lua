@@ -18,7 +18,7 @@ Submap.define({
   kind = "picker",
   on_enter = function() vim.count.clear() end,
   escape = "previous",
-  catchall = "stay",
+  catchall = "cancel",
   binds = function()
     local result = {}
 

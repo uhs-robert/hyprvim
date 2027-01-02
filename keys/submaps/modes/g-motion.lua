@@ -13,7 +13,7 @@ Submap.define({
   operator = true,
   escape = "NORMAL",
   back = "previous",
-  catchall = "stay",
+  catchall = "cancel",
   binds = {
     -- stylua: ignore start
     { "e",          function() vim.motion.prev_word_end() normal() end, "Prev end of word" },

@@ -41,14 +41,19 @@ local function sel1_then(sel, action)
   end
 end
 
+-- Drop a command that can't be carried out, as vim does.
+local function cancel()
+  count.clear()
+  reg.clear_pending()
+  Submap.enter("NORMAL")
+end
+
 -- `gg` and `G`. With a count they would mean line N, which can be above or below the cursor, so the count cancels the
 -- command.
 local function to_document_edge(sel, action)
   return function()
     if count.peek() == "" and not count.has_operator_count() then return Hypr.send_burst({ sel }, action) end
-    count.clear()
-    reg.clear_pending()
-    Submap.enter("NORMAL")
+    cancel()
   end
 end
 
@@ -139,9 +144,7 @@ local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
       if not Submap.is_in_explorer_field() then return select_para() end
       -- No Up or Down is sent there, so the operator would act on text that was selected before, such as the name in a
       -- rename dialog. Cancel it, as vim does when it finds no text object.
-      count.clear()
-      reg.clear_pending()
-      Submap.enter("NORMAL")
+      cancel()
     end
     -- stylua: ignore start
     local rows = {
@@ -162,7 +165,7 @@ local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
     operator = true,
     escape = "NORMAL",
     back = op_name,
-    catchall = "stay",
+    catchall = "cancel",
     binds = text_obj_rows(),
   }).setup()
 
@@ -171,7 +174,7 @@ local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
     operator = true,
     escape = "NORMAL",
     back = op_name,
-    catchall = "stay",
+    catchall = "cancel",
     binds = text_obj_rows(),
   }).setup()
 
@@ -180,7 +183,7 @@ local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
     operator = true,
     escape = "NORMAL",
     back = op_name,
-    catchall = "stay",
+    catchall = "cancel",
     binds = function()
       local rows = {
         -- stylua: ignore start
@@ -220,7 +223,7 @@ Submap.define({
   operator = true,
   escape = "NORMAL",
   back = "previous",
-  catchall = "stay",
+  catchall = "cancel",
   binds = function()
     local rows = {
       -- stylua: ignore start
@@ -264,7 +267,7 @@ Submap.define({
   operator = true,
   escape = "NORMAL",
   back = "previous",
-  catchall = "stay",
+  catchall = "cancel",
   binds = function()
     local rows = {
       -- stylua: ignore start
@@ -323,7 +326,7 @@ Submap.define({
   operator = true,
   escape = "NORMAL",
   back = "previous",
-  catchall = "stay",
+  catchall = "cancel",
   binds = function()
     -- stylua: ignore start
     local rows = {
@@ -380,7 +383,7 @@ Submap.define({
   operator = true,
   escape = "NORMAL",
   back = "YANK",
-  catchall = "stay",
+  catchall = "cancel",
   binds = function()
     local rows = {
       -- stylua: ignore start
@@ -399,8 +402,8 @@ Submap.define({
       -- stylua: ignore end
     }
     add_count_rows(rows)
-    -- The motion `ys0` is left out.
-    table.insert(rows, { "0", zero_or(function() end) })
+    -- The motion `ys0` is left out, so it cancels.
+    table.insert(rows, { "0", zero_or(cancel) })
     for _, row in ipairs(footer) do
       table.insert(rows, row)
     end
@@ -414,7 +417,7 @@ for _, name in ipairs({ "SURROUND-INSIDE", "SURROUND-AROUND" }) do
     operator = true,
     escape = "NORMAL",
     back = "SURROUND",
-    catchall = "stay",
+    catchall = "cancel",
     binds = {
       { "w", vim.surround.ask_for_word, "Word" },
       { "SHIFT + w", vim.surround.ask_for_word },

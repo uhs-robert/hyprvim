@@ -15,7 +15,7 @@ Submap.define({
   operator = true,
   escape = "VISUAL",
   back = "previous",
-  catchall = "stay",
+  catchall = "cancel",
   binds = {
     -- stylua: ignore start
     { "e",         function() vim.motion.prev_word_end(true) visual() end, "Prev end of word" },
