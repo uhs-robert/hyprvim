@@ -33,18 +33,14 @@ end
 ---
 --- Whether a mark is set is checked when its key is pressed. The binds then never go stale, and the submap is defined
 --- only once: Hyprland adds the binds of a repeated hl.define_submap to the old ones, so each key would run again.
---- @param action        fun(c: string)
---- @param only_existing boolean  true: the key of an unset mark cancels the command, and `action` says that it is not set
-local function mark_rows(action, only_existing)
+--- @param action fun(c: string)
+local function mark_rows(action)
   local rows = {}
 
   local function add(key, c)
     table.insert(rows, {
       key,
-      function()
-        if only_existing and not marks.all()[c] then vim.registers.cancel_pending() end
-        action(c)
-      end,
+      function() action(c) end,
       -- The name itself, which the key list folds into one row.
       c,
     })
@@ -63,10 +59,9 @@ local function mark_rows(action, only_existing)
 end
 
 --- Register a mark submap.
---- @param name          string
---- @param action        fun(c: string)
---- @param only_existing boolean
-local function mark_submap(name, action, only_existing)
+--- @param name   string
+--- @param action fun(c: string)
+local function mark_submap(name, action)
   Submap.define({
     name = name,
     kind = "picker",
@@ -75,7 +70,7 @@ local function mark_submap(name, action, only_existing)
     catchall = "cancel",
     binds = function()
       local rows = static_rows(name)
-      for _, row in ipairs(mark_rows(action, only_existing)) do
+      for _, row in ipairs(mark_rows(action)) do
         table.insert(rows, row)
       end
       return rows
@@ -83,9 +78,9 @@ local function mark_submap(name, action, only_existing)
   }).setup()
 end
 
-mark_submap("SET-MARK", function(c) marks.set(c) end, false)
-mark_submap("MARKS", function(c) marks.jump(c) end, true)
-mark_submap("DELETE-MARK", function(c) marks.delete(c) end, true)
+mark_submap("SET-MARK", function(c) marks.set(c) end)
+mark_submap("MARKS", function(c) marks.jump(c) end)
+mark_submap("DELETE-MARK", function(c) marks.delete(c) end)
 
 marks.enter_set = function() Submap.enter("SET-MARK") end
 marks.enter_jump = function() Submap.enter("MARKS") end

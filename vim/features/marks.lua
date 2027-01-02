@@ -110,6 +110,13 @@ function Marks.dispatch_after(has_jumped)
   Hypr.switch_mode(target ~= "" and target or "NORMAL")
 end
 
+---Leave the menu because its key led nowhere. As in vim, the count and the register go with the command.
+local function cancel()
+  require("hyprvim.vim.lib.count").clear()
+  require("hyprvim.vim.features.registers").clear_pending()
+  Marks.dispatch_after()
+end
+
 ---Send a notification via Hyprland if marks notifications are enabled in config.
 ---@param msg     string
 ---@param urgency string|nil  `"low"` (hint), `"normal"` (default/info), or `"critical"` (error)
@@ -157,7 +164,7 @@ function Marks.jump(char)
   local m = marks[char]
   if not m then
     notify("Mark '" .. char .. "' not set", "critical")
-    Marks.dispatch_after()
+    cancel()
     return
   end
 
@@ -175,12 +182,19 @@ function Marks.jump(char)
   marks[char] = nil
   json_write(marks)
   notify(string.format("Mark '%s' deleted (window closed)", char), "low")
-  Marks.dispatch_after()
+  cancel()
 end
 
 ---Focus the last focused window from Hyprland's focus history.
 function Marks.jump_last()
+  local before = hl.get_active_window()
   hl.dispatch(hl.dsp.focus({ last = true }))
+  local after = hl.get_active_window()
+  local has_moved = after ~= nil and after.address ~= (before and before.address)
+  if not has_moved then
+    notify("No other window to jump to", "low")
+    return cancel()
+  end
   notify("Jumped to last window")
   Marks.dispatch_after(true)
 end
@@ -192,7 +206,7 @@ function Marks.delete(char)
   local marks = json_read()
   if not marks[char] then
     notify("Mark '" .. char .. "' not set", "critical")
-    Marks.dispatch_after()
+    cancel()
     return
   end
   marks[char] = nil
