@@ -20,7 +20,6 @@ Submap.define({
     -- stylua: ignore start
     { "e",         function() vim.motion.prev_word_end(true) visual() end, "Prev end of word" },
     { "g",         function() vim.motion.goto_line("gg", true) visual() end, "First line" },
-    { "SHIFT + g", function() vim.motion.goto_line("G", true)  visual() end, "Last line"  },
     { "s",         vim.surround.ask_for_selection, "Surround" },
     { "n",         vim.editor.open_from_submap(),                  "Edit in Vim (Normal)" },
     { "i",         vim.editor.open_from_submap({ insert = true }), "Edit in Vim (Insert)" },

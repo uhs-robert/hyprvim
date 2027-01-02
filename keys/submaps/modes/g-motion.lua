@@ -20,7 +20,6 @@ Submap.define({
     { "SHIFT + t",  function() tap("CTRL", "PAGE_UP")   normal() end, "Prev tab"   },
     { "t",          function() tap("CTRL", "PAGE_DOWN") normal() end, "Next tab"   },
     { "g",          function() vim.motion.goto_line("gg") normal() end, "Doc start"  },
-    { "SHIFT + g",  function() vim.motion.goto_line("G")  normal() end, "Last line"  },
     { "m",          function() vim.count.clear() vim.marks.list() normal() end, "Marks list" },
     { "h",          function() vim.count.clear() normal() vim.command.show_keys() end, "Key list" },
     { "s",          vim.surround.ask_for_word, "Surround word" },

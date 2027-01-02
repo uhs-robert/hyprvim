@@ -201,7 +201,6 @@ Submap.define({
     local rows = {
     -- stylua: ignore start
     { "g",         then_enter("G-VLINE", "V-LINE", to_document_edge(lm.goto_start)), "First line" },
-    { "SHIFT + g", then_enter("G-VLINE", "V-LINE", to_document_edge(lm.goto_end)),   "Last line"  },
     { "s",         surround_lines, "Surround" },
     { "n",         vim.editor.open_from_submap(),                  "Edit in Vim (Normal)" },
     { "i",         vim.editor.open_from_submap({ insert = true }), "Edit in Vim (Insert)" },

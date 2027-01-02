@@ -132,8 +132,7 @@ end
 --- @param on_word  fun()   action for word text objects
 --- @param on_para  fun()   action for paragraph text objects
 --- @param on_first fun()   action for first-line goto
---- @param on_last  fun()   action for last-line goto
-local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
+local function make_sub_submaps(op_name, on_word, on_para, on_first)
   local text_obj_rows = function()
     local function obj(seq, ext, action)
       return function() Hypr.send_burst(motion.object_keys(seq, ext), action) end
@@ -188,7 +187,6 @@ local function make_sub_submaps(op_name, on_word, on_para, on_first, on_last)
       local rows = {
         -- stylua: ignore start
         { "g",         to_document_edge(SEL.first_line, on_first), "First line" },
-        { "SHIFT + g", to_document_edge(SEL.last_line, on_last),   "Last line"  },
         -- stylua: ignore end
       }
       for _, row in ipairs(footer) do
@@ -256,7 +254,7 @@ Submap.define({
 }).setup()
 
 local delete_lines = del("NORMAL", LINEWISE)
-make_sub_submaps("DELETE", del("NORMAL"), delete_lines, delete_lines, delete_lines)
+make_sub_submaps("DELETE", del("NORMAL"), delete_lines, delete_lines)
 
 -- ---------------------------------------------------------------------------
 -- CHANGE
@@ -299,7 +297,7 @@ Submap.define({
 }).setup()
 
 local change_lines = del("INSERT", LINEWISE)
-make_sub_submaps("CHANGE", del("INSERT"), change_lines, change_lines, change_lines)
+make_sub_submaps("CHANGE", del("INSERT"), change_lines, change_lines)
 
 -- ---------------------------------------------------------------------------
 -- YANK
@@ -358,7 +356,7 @@ Submap.define({
   end,
 }).setup()
 
-make_sub_submaps("YANK", yank("NORMAL"), yank("NORMAL"), yank("NORMAL"), yank("NORMAL"))
+make_sub_submaps("YANK", yank("NORMAL"), yank("NORMAL"), yank("NORMAL"))
 
 -- ---------------------------------------------------------------------------
 -- SURROUND (`ys`)
