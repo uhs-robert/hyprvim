@@ -86,9 +86,10 @@ local is_read_failed = false
 
 ---Bound keys of a submap that have a description, named and ordered as in the which-key HUD.
 ---@param submap string
+---@param saved_binds string  file from `HyprCtl.save_binds`
 ---@return { key: string, desc: string }[]
-local function read_binds(submap)
-  local items = HyprCtl.build_items(submap)
+local function read_binds(submap, saved_binds)
+  local items = HyprCtl.build_items(submap, saved_binds)
   if not items then
     is_read_failed = true
     return {}
@@ -203,8 +204,9 @@ local function menu_prefix(source, binds, prefixes)
   end
 end
 
+---@param saved_binds string  file from `HyprCtl.save_binds`
 ---@return string markdown
-local function render()
+local function render(saved_binds)
   local binds, prefixes, section_of, shown = {}, {}, {}, {}
   local function add_section(title)
     shown[#shown + 1] = { title = title, rows = {} }
@@ -214,7 +216,7 @@ local function render()
   local current
   for _, source in ipairs(SOURCES) do
     local submap = source[1]
-    binds[submap] = read_binds(submap)
+    binds[submap] = read_binds(submap, saved_binds)
     local prefix = menu_prefix(source, binds, prefixes)
     if source.title then current = add_section(source.title) end
 
@@ -239,7 +241,8 @@ local function render()
     "# HyprVim Keys",
     "",
     "The keys bound right now, your `keymaps` with a `desc` included. Type a count before a key to repeat it, as in `5j`.",
-    "`ESC` leaves a mode or a menu. In NORMAL and NAVIGATE it goes to the app.",
+    "`ESC` leaves a mode or a menu, and a key that is not in a menu leaves it too. In NORMAL and NAVIGATE `ESC` goes to",
+    "the app.",
     "Some keys that repeat a row are not listed. The key that exits HyprVim in NORMAL does so in every mode, and `SPACE`",
     "or `?` toggles WhichKey in other modes and menus too. After `d`, `c`, `y`, `i` or `a`, a capital `W`, `E`, `B`, `P`,",
     "`I` or `A` does what the small letter does, except that `cW` does what `ce` does and `cE` is not bound.",
@@ -261,6 +264,10 @@ local function render()
   return table.concat(out, "\n")
 end
 
-local file = assert(io.open(assert(arg[1], "usage: key_list.lua OUT"), "w"))
-file:write(render())
+local out_path = assert(arg[1], "usage: key_list.lua OUT")
+local file = assert(io.open(out_path, "w"))
+local saved_binds = out_path .. ".binds"
+HyprCtl.save_binds(saved_binds)
+file:write(render(saved_binds))
 file:close()
+os.remove(saved_binds)
