@@ -96,9 +96,11 @@ local KEYPAD_WITHOUT_NUM_LOCK = "KP_HOME KP_UP KP_PAGE_UP KP_LEFT KP_BEGIN KP_RI
 local KEYPAD_WITH_NUM_LOCK = "KP_7 KP_8 KP_9 KP_4 KP_5 KP_6 KP_1 KP_2 KP_3 KP_0 KP_DECIMAL"
 local KEYPAD_OPERATORS = "KP_MULTIPLY KP_SUBTRACT KP_ADD KP_ENTER KP_DIVIDE"
 local FUNCTION_KEYS = "F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12"
+-- Hyprland 0.57 goes by the names without Num Lock even when it is on. A keyboard layout can have only the others.
+local KEYPAD = KEYPAD_WITHOUT_NUM_LOCK .. " " .. KEYPAD_WITH_NUM_LOCK .. " " .. KEYPAD_OPERATORS
 
---- Chords of the keys that a menu waiting for a key can take for an answer: characters, CTRL+letters, and the keys
---- that edit text or move in it. Modifiers alone, the mouse and the function keys are none of these.
+--- Chords of the keys that a menu waiting for a key can take for an answer: characters, CTRL+letters, the keys that edit
+--- text or move in it, the keypad and the function keys. Modifiers alone and the mouse are none of these.
 --- @return string[]
 function Bind.answer_chords()
   local chords = { "CTRL + BRACKETLEFT", "SHIFT + TAB", "SHIFT + SPACE", "RETURN", "SHIFT + RETURN" }
@@ -106,7 +108,7 @@ function Bind.answer_chords()
     chords[#chords + 1] = key
     chords[#chords + 1] = "SHIFT + " .. key
   end
-  for key in ("BACKSPACE DELETE HOME END PAGE_UP PAGE_DOWN"):gmatch("%S+") do
+  for key in ("BACKSPACE INSERT DELETE HOME END PAGE_UP PAGE_DOWN " .. FUNCTION_KEYS .. " " .. KEYPAD):gmatch("%S+") do
     chords[#chords + 1] = key
   end
   for _, typed in ipairs(Bind.typed_characters()) do
