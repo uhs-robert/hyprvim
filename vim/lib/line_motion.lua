@@ -48,6 +48,10 @@ function VLineMotion.note_down() has_gone_down = has_gone_down or not Submap.is_
 ---A motion that can take the caret to an earlier row was sent.
 function VLineMotion.note_up() has_gone_up = has_gone_up or not Submap.is_in_explorer_field() end
 
+---Whether a motion that can leave the first row was sent in this selection.
+---@return boolean
+function VLineMotion.has_extended() return has_gone_down or has_gone_up end
+
 ---The caret was sent to an edge of the document.
 ---@param key "gg"|"G"
 function VLineMotion.note_document_edge(key)

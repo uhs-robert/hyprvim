@@ -24,13 +24,15 @@ local LARGEST_COUNT = 1000
 ---@param keys Shortcut[]
 ---@param is_visual? boolean  whether the keys make or extend a selection
 ---@param on_sent? fun()
-local function send_from_callback(keys, is_visual, on_sent)
+---@param is_overtaken? fun(): boolean  whether a key typed since has made these keys wrong
+local function send_from_callback(keys, is_visual, on_sent, is_overtaken)
   local command = Hypr.begin_command()
   local call = Callback.register(function()
     -- A selection made after VISUAL was left would be typed over: by the next letter in INSERT or outside vim mode, by
     -- the next edit in NORMAL. Keys that only move go whatever the mode, or an `i` right behind them would lose them.
     local is_selection_stranded = is_visual and (Submap.current == "NORMAL" or Submap.kind(Submap.current) ~= "text")
     if not command.is_in_window() or is_selection_stranded then return end
+    if is_overtaken and is_overtaken() then return end
     Hypr.send_all(keys)
     if on_sent then on_sent() end
   end)
@@ -51,10 +53,11 @@ end
 ---Send keys that make or extend a selection, each once. They go after the bind has run, so an `I` or `A` typed right
 ---behind can come first. They are dropped then.
 ---@param keys Shortcut[]
-function VimMotion.send_selection(keys)
+---@param is_overtaken? fun(): boolean  another reason to drop them, asked when they are about to go
+function VimMotion.send_selection(keys, is_overtaken)
   -- All or none: the Home and End around an Up or Down would still change the selection.
   if leaves_explorer_field(keys) then return end
-  send_from_callback(keys, true)
+  send_from_callback(keys, true, nil, is_overtaken)
 end
 
 ---Split a key string into `{mods, key}` for terminal dispatch.
