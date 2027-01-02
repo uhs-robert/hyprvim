@@ -251,19 +251,19 @@ Submap.define({
 
 ---@param name        string   submap name
 ---@param parent_name string   submap to return to after selection
----@param objects     { [1]: string, [2]: Shortcut[], [3]?: string, [4]?: Shortcut }[]  { key, seq, label?, ext? }
+---@param objects     { [1]: string, [2]: Shortcut[], [3]: string, [4]: Shortcut }[]  { key, seq, label, ext }
 local function visual_text_object(name, parent_name, objects)
   local parent = Submap.switch(parent_name)
   local binds = { table.unpack(footer) }
   for _, obj in ipairs(objects) do
     local key, seq, label, ext = obj[1], obj[2], obj[3], obj[4]
     local act = function()
-      local n = count.get()
       -- The object begins a selection of its own, forward.
       lm.begin_selection()
       lm.note_down()
-      motion.send_selection(seq)
-      if ext and n > 1 then motion.send_raw(ext, n - 1) end
+      -- All in one callback: keys sent from the bind would go ahead of the object, and Hyprland would run the bind once
+      -- more on key-up, when an `I` or `A` may have entered INSERT.
+      motion.send_selection(motion.object_keys(seq, ext))
       parent()
     end
     table.insert(binds, { key, act, label })
