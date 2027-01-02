@@ -14,6 +14,8 @@ Marks allow you to save and jump to specific locations across workspaces and mon
 | `dm<letter>`       | Delete mark (e.g., `dma`)                      |
 | `dm` + `DELETE`    | Clear all marks                                |
 
+Only a jump exits HyprVim: after `` ` ``, `ESC`, an unknown key or a mark that is not set leaves you in the mode you came from.
+
 The jump menu (`'` or `` ` ``) also has:
 
 | Key | Description   |

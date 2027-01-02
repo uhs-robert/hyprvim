@@ -80,13 +80,15 @@ Differences from vim: `gs` sleeps there, and the vim-surround plugin has no `gs`
 
 Some keys open a menu that waits for another key, such as `g`, `d`, `c`, `y`, `r`, `f`, `m` and `"` in NORMAL, or `g`, `i` and `a` in VISUAL. If the key you type next is not in the menu, the command is cancelled, as in Vim: the text stays as it is, the count and the register are dropped, and you are back in the mode you came from. In VISUAL the selection stays. `ESC` does the same, and so does the letter of a mark that is not set. The key after that is a new command.
 
-`SPACE` opens or closes [WhichKey](05_WhichKey.md) in most menus, and `BACKSPACE` goes back to the menu or mode before. Modifiers alone, mouse clicks and the wheel leave the menu open.
+`SPACE` opens or closes [WhichKey](05_WhichKey.md) in most menus, and `BACKSPACE` goes back to the menu or mode before. Back in a mode the count and the register are gone, as after `ESC`, and back in a menu, as in `di` `BACKSPACE`, the command goes on. Modifiers alone, mouse clicks and the wheel leave the menu open.
 
 Differences from Vim:
 
 - A Vim command that HyprVim does not have cancels too, such as `dj`, `d}`, `ci"`, `dit`, `g0`, `gj`, `"A` and `r` with `ENTER`. What you type after it runs as commands, so after `ci"` do not type the new text
-- After `` ` ``, which jumps to a mark and leaves HyprVim, an unknown key or a mark that is not set also leaves HyprVim
-- Function keys, the keypad, keys together with `ALT` or `SUPER`, and keys that a US keyboard does not have leave the menu open
+- On the keypad every key cancels, where Vim takes a digit as a count, a register or a character
+- Keys together with `ALT` or `SUPER`, and keys that a US keyboard does not have, leave the menu open
+- So do `CTRL+SHIFT` with any key, `CTRL` with anything but a letter or `[`, and `SHIFT` with a key that types nothing, such as `DELETE` or `F1`, except for `ENTER`, `TAB` and the arrows
+- `PRINT`, `PAUSE`, `MENU`, `F13` and up and the media keys leave it open as well
 
 ## ❓ The Key List
 
