@@ -39,8 +39,8 @@ local function cut_lines(return_mode) reg.handle_delete(return_mode, nil, nil, {
 local function delete_lines()
   lm.reset()
   if not Window.is_terminal() then return cut_lines("NORMAL") end
-  motion.send_raw(VS.H)
-  send("", "Delete")
+  Hypr.tap(VS.H[1], VS.H[2])
+  Hypr.tap("", "Delete")
   normal()
 end
 local function paste_lines()
@@ -168,9 +168,9 @@ Submap.define({
       { "SHIFT + p", paste_lines, "Paste, keep registers", { repeating = true } },
       { "SHIFT + s", surround_lines, "Surround" },
       -- Normal shortcuts passthrough
-      { "CTRL + x", function() send("CTRL", "x") normal() end, "Cut", { repeating = true } },
-      { "CTRL + p", function() send("CTRL", "v") normal() end, "Paste", { repeating = true } },
-      { "CTRL + v", function() send("CTRL", "v") normal() end, "Paste", { repeating = true } },
+      { "CTRL + x", function() Hypr.tap("CTRL", "x") normal() end, "Cut", { repeating = true } },
+      { "CTRL + p", function() Hypr.tap("CTRL", "v") normal() end, "Paste", { repeating = true } },
+      { "CTRL + v", function() Hypr.tap("CTRL", "v") normal() end, "Paste", { repeating = true } },
       { "CTRL + b", function() send("CTRL", "b") end, "Bold", { repeating = true } },
       { "CTRL + i", function() send("CTRL", "i") end, "Italic", { repeating = true } },
       { "CTRL + u", function() send("CTRL", "u") end, "Underline", { repeating = true } },

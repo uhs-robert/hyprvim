@@ -5,7 +5,7 @@ local vim = require("hyprvim.vim") ---@class Vim
 local Hypr = require("hyprvim.hypr") ---@class HyprVimHyprland
 local common = require("hyprvim.keys.submaps.common")
 
-local send = Hypr.send
+local tap = Hypr.tap
 local function normal() Submap.enter("NORMAL") end
 
 Submap.define({
@@ -17,8 +17,8 @@ Submap.define({
   binds = {
     -- stylua: ignore start
     { "e",          function() vim.motion.prev_word_end() normal() end, "Prev end of word" },
-    { "SHIFT + t",  function() send("CTRL", "PAGE_UP")   normal() end, "Prev tab"   },
-    { "t",          function() send("CTRL", "PAGE_DOWN") normal() end, "Next tab"   },
+    { "SHIFT + t",  function() tap("CTRL", "PAGE_UP")   normal() end, "Prev tab"   },
+    { "t",          function() tap("CTRL", "PAGE_DOWN") normal() end, "Next tab"   },
     { "g",          function() vim.motion.goto_line("gg") normal() end, "Doc start"  },
     { "SHIFT + g",  function() vim.motion.goto_line("G")  normal() end, "Last line"  },
     { "m",          function() vim.count.clear() vim.marks.list() normal() end, "Marks list" },

@@ -275,7 +275,8 @@ local function define_goto(name, parent, mods, on_other_window)
       {
         "g",
         function()
-          move(mods, "Home")()
+          -- Not sent as a motion: that one runs again on key-up, when another mode can be on.
+          move(mods, "Home", function() Hypr.tap(mods, "Home") end)()
           Submap.enter(parent)
         end,
         "First item",

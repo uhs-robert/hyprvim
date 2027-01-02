@@ -40,9 +40,9 @@ local function goto_mark() vim.marks.set_after("reset")  vim.marks.enter_jump() 
 
 -- ── Insert mode ───────────────────────────────────────────────────────────────
 local function insert_at_cursor() Submap.enter("INSERT") end
-local function insert_after()     Submap.enter("INSERT") send("", "RIGHT") end
-local function insert_eol()       Submap.enter("INSERT") send("", "END") end
-local function insert_bol()       Submap.enter("INSERT") send("", "HOME") end
+local function insert_after()     Submap.enter("INSERT") Hypr.tap("", "RIGHT") end
+local function insert_eol()       Submap.enter("INSERT") Hypr.tap("", "END") end
+local function insert_bol()       Submap.enter("INSERT") Hypr.tap("", "HOME") end
 local function open_below()    open_line({ { "", "END" }, { "", "Return" } }) end
 local function open_above()    open_line({ { "", "HOME" }, { "", "Return" }, { "", "Up" } }) end
 local function open_below_se() open_line({ { "", "END" }, { "SHIFT", "Return" } }) end

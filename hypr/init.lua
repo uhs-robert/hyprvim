@@ -54,6 +54,17 @@ function Hyprland.send(mods, key, window)
   hl.dispatch(hl.dsp.send_shortcut({ mods = mods, key = key, window = window or "activewindow" }))
 end
 
+---Press a key and let it go at once. For a bind that also changes the mode: after `send`, Hyprland runs the whole bind a
+---second time when its key comes up, and that run would take the mode back from the keys typed in between.
+---@param mods string
+---@param key string
+function Hyprland.tap(mods, key)
+  if leaves_field(key) then return end
+  for _, state in ipairs({ "down", "up" }) do
+    hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = state, window = "activewindow" }))
+  end
+end
+
 --- @param shortcuts {[1]: string, [2]: string, [3]?: string}[] entries as {mods, key[, window]}
 function Hyprland.send_all(shortcuts)
   for _, s in ipairs(shortcuts) do

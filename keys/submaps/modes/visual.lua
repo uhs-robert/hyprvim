@@ -63,7 +63,7 @@ local function fmt(key) return function() send("CTRL", key) end end
 ---Return an action that passes a CTRL+key shortcut and returns to normal mode.
 ---@param key string
 ---@return fun()
-local function passthrough(key) return function() send("CTRL", key) normal() end end
+local function passthrough(key) return function() Hypr.tap("CTRL", key) normal() end end
 -- stylua: ignore end
 
 ---Return an action that deletes the lines of the selection, or runs `in_terminal`, where the copy key would stop the program.
@@ -77,8 +77,8 @@ local function delete_lines_or(in_terminal)
   end
 end
 local delete_lines = delete_lines_or(function()
-  motion.send_raw(VS.H)
-  send("", "Delete")
+  Hypr.tap(VS.H[1], VS.H[2])
+  Hypr.tap("", "Delete")
   normal()
 end)
 

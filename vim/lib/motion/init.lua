@@ -144,7 +144,9 @@ function VimMotion.goto_line(key, is_visual)
   local has_count = VimCount.peek() ~= ""
   local n = math.min(VimCount.get(), LARGEST_COUNT)
   if not has_count or Window.is_terminal() then
-    if is_visual then lm.note_document_edge(key) end
+    -- `gg` leaves the GOTO menu, so its bind must not run again on key-up.
+    if not is_visual then return Hypr.tap(keys_of[key][1], keys_of[key][2]) end
+    lm.note_document_edge(key)
     return VimMotion.send_raw(keys_of[key])
   end
 
