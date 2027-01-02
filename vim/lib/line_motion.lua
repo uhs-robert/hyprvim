@@ -48,9 +48,10 @@ function VLineMotion.note_down() has_gone_down = has_gone_down or not Submap.is_
 ---A motion that can take the caret to an earlier row was sent.
 function VLineMotion.note_up() has_gone_up = has_gone_up or not Submap.is_in_explorer_field() end
 
----Whether a motion that can leave the first row was sent in this selection.
+---Whether the first motion has set where the selection begins. Paging does not, and keeps the flag of the first
+---motion.
 ---@return boolean
-function VLineMotion.has_extended() return has_gone_down or has_gone_up end
+function VLineMotion.is_anchored_by_motion() return (has_gone_down or has_gone_up) and not first_motion() end
 
 ---The caret was sent to an edge of the document.
 ---@param key "gg"|"G"
@@ -154,7 +155,7 @@ end
 function VLineMotion.paragraph_up(n)
   n = n or VimCount.get()
   if first_motion() then
-    Hypr.send("SHIFT", "HOME")
+    Hypr.send_all({ { "", "END" }, { "SHIFT", "HOME" } })
     clear_first_motion()
   end
   VLineMotion.note_up()
@@ -168,7 +169,7 @@ end
 function VLineMotion.paragraph_down(n)
   n = n or VimCount.get()
   if first_motion() then
-    Hypr.send("SHIFT", "END")
+    Hypr.send("", "END")
     clear_first_motion()
   end
   VLineMotion.note_down()
