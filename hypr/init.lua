@@ -126,7 +126,7 @@ end
 --- @field extra_read_ms integer  added to the clipboard read, for an app still busy with a long selection
 --- @field is_current    fun(): boolean  whether its mode is still on and it has not finished
 --- @field end_mode?     string  mode to enter at the end, whatever the command asks for
---- @field register?     string  the register it was typed with, once a cancel has put it aside; until then it is the pending one
+--- @field register      TypedRegister  the one typed before it, which a cancel that comes later does not take away
 --- @field is_in_window  fun(): boolean  whether its window still has the focus
 --- @field finish        fun(mode: string)  enter its end mode once, unless the user has moved on
 --- @field drop          fun()  give up before the edit; an operator does not stay waiting
@@ -135,7 +135,10 @@ end
 --- @return HyprVimPendingCommand
 function Hyprland.begin_command(extra_read_ms)
   local mode, normals, window = Submap.current, user_normals, active_address()[1]
-  local command = { extra_read_ms = extra_read_ms or 0 }
+  local command = {
+    extra_read_ms = extra_read_ms or 0,
+    register = require("hyprvim.vim.features.registers").typed(),
+  }
 
   local function is_current() return Submap.current == mode and user_normals == normals end
 
@@ -182,26 +185,6 @@ local finishing_command ---@type HyprVimPendingCommand|nil
 ---@return boolean
 function Hyprland.is_command_finishing() return finishing_command ~= nil and finishing_command.is_current() end
 
--- Commands whose callback, which reads the pending register, has not run yet. Oldest first.
-local unread_commands = {} ---@type HyprVimPendingCommand[]
-
----@param command HyprVimPendingCommand
-local function forget_unread(command)
-  for i, unread in ipairs(unread_commands) do
-    if unread == command then return table.remove(unread_commands, i) end
-  end
-end
-
----Leave the pending register to the oldest command that has yet to read it. It was typed for that one.
----@param register string
-function Hyprland.put_register_aside(register)
-  for _, command in ipairs(unread_commands) do
-    if not command.register then
-      command.register, register = register, '"'
-    end
-  end
-end
-
 --- Send shortcuts in one hyprctl --batch (single IPC round, no inter-key delay).
 --- IPC dispatch escapes the bind handler's input-processing context, avoiding the
 --- stuck-key race with the physical key release (LibreOffice autorepeat runaway).
@@ -236,7 +219,6 @@ function Hyprland.send_burst(shortcuts, cb, on_drop)
   local command = Hyprland.begin_command(#parts > LONG_BURST_KEYS and #parts * LONG_BURST_MS_PER_KEY or 0)
   if holds_keys then held_command = command end
   finishing_command = command
-  unread_commands[#unread_commands + 1] = command
   -- A command that fails never leaves its menu, where unknown keys have to cancel again.
   hl.timer(function()
     if finishing_command == command then finishing_command = nil end
@@ -250,7 +232,6 @@ function Hyprland.send_burst(shortcuts, cb, on_drop)
   -- The app handles its keys in order, so whatever `cb` sends needs no wait for the selection.
   local function run()
     note_end()
-    forget_unread(command)
     keys_sent = true
     if command.is_in_window() and not is_timed_out then return cb(command) end
     -- The keys went to whichever window has the focus now, not when the user typed the command.
@@ -260,14 +241,13 @@ function Hyprland.send_burst(shortcuts, cb, on_drop)
   -- `cb` may cut or copy, which would hide the last cut from its register.
   Registers.settle(function()
     local is_cancelled = holds_keys and not command.is_current()
-    if is_cancelled then return forget_unread(command) end
+    if is_cancelled then return end
     parts[#parts + 1] = "eval " .. Callback.register(run)
     bursts_under_way = bursts_under_way + 1
     send()
     hl.timer(function()
       if keys_sent then return end
       note_end()
-      forget_unread(command)
       is_timed_out = true
       drop()
     end, { timeout = BURST_TIMEOUT_MS, type = "oneshot" })

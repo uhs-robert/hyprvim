@@ -40,9 +40,17 @@ local function reg_write(name, content)
   f:close()
 end
 
+--- A register typed before commands that are on their way. The first of them that needs one takes it.
+--- @class TypedRegister
+--- @field name string
+
+---@type TypedRegister|nil the pending one, once a command was typed behind it
+local typed
+
 ---Set the pending register for the next operation (cleared after use).
 ---@param name string register name
 function Registers.set_pending(name)
+  typed = nil
   local f = io.open(pending_path(), "w")
   if f then
     f:write(name)
@@ -61,22 +69,26 @@ function Registers.get_pending()
 end
 
 ---Clear the pending register without reading it.
-function Registers.clear_pending() os.remove(pending_path()) end
+function Registers.clear_pending()
+  typed = nil
+  os.remove(pending_path())
+end
 
----Drop the pending register with a command that is cancelled. A complete command typed before it keeps its register.
-function Registers.cancel_pending()
-  Hypr.put_register_aside(Registers.get_pending())
-  Registers.clear_pending()
+---The pending register, for a command that reads it later. Clearing or setting the pending one does not change it.
+---@return TypedRegister
+function Registers.typed()
+  typed = typed or { name = Registers.get_pending() }
+  return typed
 end
 
 ---@param command HyprVimPendingCommand
 ---@return string
 local function take_register(command)
-  -- The pending one then belongs to a later command.
-  if command.register then return command.register end
-  local reg = Registers.get_pending()
-  Registers.clear_pending()
-  return reg
+  local register = command.register
+  local name = register.name
+  register.name = DEFAULT_REG
+  if register == typed then Registers.clear_pending() end
+  return name
 end
 
 ---Save content to a register. No-op for the read-only `/` register.

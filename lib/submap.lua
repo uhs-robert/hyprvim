@@ -330,7 +330,7 @@ local function drop_unless_in_menu()
   local spec = Submap.registry[Submap.current]
   if spec and spec.catchall == "cancel" then return end
   require("hyprvim.vim.lib.count").clear()
-  require("hyprvim.vim.features.registers").cancel_pending()
+  require("hyprvim.vim.features.registers").clear_pending()
 end
 
 --- Cancel the command that a menu belongs to, as vim does: its count and register go too.
