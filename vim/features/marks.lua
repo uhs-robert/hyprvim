@@ -78,10 +78,12 @@ local function after_path() return Config.state_dir .. "/marks-after" end
 
 ---Store which submap to return to after a mark operation completes.
 ---@param submap string|nil  submap name; defaults to `"NORMAL"`
-function Marks.set_after(submap)
+---@param unless_jumped string|nil  submap when nothing was jumped to, as after Escape; defaults to `submap`
+function Marks.set_after(submap, unless_jumped)
   local f = io.open(after_path(), "w")
   if f then
-    f:write(submap or "NORMAL")
+    submap = submap or "NORMAL"
+    f:write(submap .. " " .. (unless_jumped or submap))
     f:close()
   end
 end
@@ -94,12 +96,14 @@ function Marks.clear_after() os.remove(after_path()) end
 ---Missing file defaults to `"reset"`: the in-vim entry points always call set_after
 ---first, so an absent file means the submap was entered outside a vim session (external
 ---script or global bind), which should exit to global rather than drop into vim.
-function Marks.dispatch_after()
+---@param has_jumped? boolean
+function Marks.dispatch_after(has_jumped)
   local f = io.open(after_path(), "r")
   local target = "reset"
   if f then
-    target = f:read("*a"):gsub("%s+$", "")
+    local after_jump, unless_jumped = f:read("*a"):match("^(%S*)%s*(%S*)")
     f:close()
+    target = (has_jumped or unless_jumped == "") and after_jump or unless_jumped
     os.remove(after_path())
   end
   if target == "reset" then return require("hyprvim.vim.exit")() end
@@ -162,7 +166,7 @@ function Marks.jump(char)
     if w.address == m.window then
       Hypr.focus_window(m.window)
       notify(string.format("Jumped to '%s' -> %s", char, m.class or ""))
-      Marks.dispatch_after()
+      Marks.dispatch_after(true)
       return
     end
   end
@@ -178,7 +182,7 @@ end
 function Marks.jump_last()
   hl.dispatch(hl.dsp.focus({ last = true }))
   notify("Jumped to last window")
-  Marks.dispatch_after()
+  Marks.dispatch_after(true)
 end
 
 ---Remove mark `char` from the state file.

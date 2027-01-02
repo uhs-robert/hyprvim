@@ -205,12 +205,12 @@ if Bind.is_hyprland_57 then
   end, nil, click_opts())
 end
 
----@param after string  submap to enter once the mark is set or jumped to
+---@param after string  submap to enter once the mark is set or jumped to; without a jump, as after Escape, it is NAVIGATE
 ---@param enter fun()
 ---@return fun()
 local function mark(after, enter)
   return cc(function()
-    vim.marks.set_after(after)
+    vim.marks.set_after(after, "NAVIGATE")
     enter()
   end)
 end
