@@ -86,7 +86,7 @@ dw          -- Delete a word to unnamed ("") and small delete (-), register 1 st
 Two more differences from Vim:
 
 - A delete with nothing to cut, such as `dd` on an empty line or `x` behind the last character, saves the text that was on the clipboard before
-- A register typed before `v` or `V` counts for the edit that ends VISUAL, so `"avjd` deletes into `"a`, and `"avep` pastes from it. Vim forgets it
+- A register typed before `v` or `V` counts for the edit that ends VISUAL, so `"avjd` deletes into `"a`, and `"avep` pastes from it. Vim forgets it. A [cancelled](02_Basics.md#-cancelling-a-command) menu in VISUAL drops it, as in `"avgz`
 
 **Note:** Registers are stored in tmpfs and cleared on reboot.
 

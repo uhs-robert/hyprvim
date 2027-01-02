@@ -21,7 +21,8 @@ Some Hyprland and desktop-specific conveniences were added for a better experien
 - Press `I` to insert at the start of the first selected line, or `A` to insert after the selection. In line-wise visual mode `A` inserts at the end of the last selected line
 - Press `p` to paste over the selection and save the replaced text, or `P` to paste and keep the registers as they are. Both take a count and also work in line-wise visual mode
 - Press `S` or `gs` and then a bracket, a quote, `t` for a tag or `f` for a function call to put the selection between delimiters. In line-wise visual mode they get lines of their own
-- Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `G`, `gs`, `gn`, and `gi`). `gg`, `G` and `ge` take a [count](02_Basics.md#-counts)
+- Press `g` to access G-VISUAL for go commands (`ge`, `gg`, `gs`, `gn`, and `gi`). `gg`, `ge` and `G` take a [count](02_Basics.md#-counts)
+- Press `i` or `a` and then `w` or `p` to select a word or a paragraph. `ESC` or an unknown key after `i`, `a` or `g` [cancels](02_Basics.md#-cancelling-a-command) that command and keeps VISUAL and the selection
 - Press `ESC` to return to NORMAL mode
 
 > [!NOTE]

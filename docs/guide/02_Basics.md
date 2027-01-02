@@ -66,7 +66,6 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 | `SHIFT+T` | Go to previous tab (gT)                                   |
 | `T`       | Go to next tab (gt)                                       |
 | `G`       | Go to document start, or line [count] (gg)                |
-| `SHIFT+G` | Go to document end, or line [count] (G)                   |
 | `M`       | Show marks list (gm)                                      |
 | `S`       | [Surround](04_Advanced.md#-surround) the word (gs)        |
 | `H`       | Show the [key list](#-the-key-list) (gh)                  |
@@ -76,6 +75,18 @@ Basic commands required for Vim movement, navigation, operators, counts, and tex
 Differences from vim: `gs` sleeps there, and the vim-surround plugin has no `gs`. In HyprVim it is a shortcut for `ysiw`. `gh` starts Select mode there. HyprVim has no Select mode and opens the key list instead.
 
 `gn` and `gi` differ from Vim, where `gn` selects the next search match and `gi` inserts where INSERT mode was last left. See [Edit Text in Vim/Nvim](04_Advanced.md#%EF%B8%8F-edit-text-in-vimnvim).
+
+## 🚫 Cancelling a Command
+
+Some keys open a menu that waits for another key, such as `g`, `d`, `c`, `y`, `r`, `f`, `m` and `"` in NORMAL, or `g`, `i` and `a` in VISUAL. If the key you type next is not in the menu, the command is cancelled, as in Vim: the text stays as it is, the count and the register are dropped, and you are back in the mode you came from. In VISUAL the selection stays. `ESC` does the same, and so does the letter of a mark that is not set. The key after that is a new command.
+
+`SPACE` opens or closes [WhichKey](05_WhichKey.md) in most menus, and `BACKSPACE` goes back to the menu or mode before. Modifiers alone, mouse clicks and the wheel leave the menu open.
+
+Differences from Vim:
+
+- A Vim command that HyprVim does not have cancels too, such as `dj`, `d}`, `ci"`, `dit`, `g0`, `gj`, `"A` and `r` with `ENTER`. What you type after it runs as commands, so after `ci"` do not type the new text
+- After `` ` ``, which jumps to a mark and leaves HyprVim, an unknown key or a mark that is not set also leaves HyprVim
+- Function keys, the keypad, keys together with `ALT` or `SUPER`, and keys that a US keyboard does not have leave the menu open
 
 ## ❓ The Key List
 

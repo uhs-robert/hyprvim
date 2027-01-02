@@ -135,7 +135,9 @@ require("lua/plugins/hyprvim").setup({
 })
 ```
 
-Matching keys replace the built-in bind. New keys are appended. Give a bind a `desc` to see it in the which-key HUD and the [key list](02_Basics.md#-the-key-list). The HUD of `MARKS`, `DELETE-MARK` and `REGISTERS`, and of `SET-MARK` once a mark is set, shows the saved marks and registers instead of the binds, so a bind there appears only in the key list.
+Matching keys replace the built-in bind, also when you spell them another way, such as `shift+t` or `CONTROL + x`. New keys are appended. Give a bind a `desc` to see it in the which-key HUD and the [key list](02_Basics.md#-the-key-list). The HUD of `MARKS`, `DELETE-MARK` and `REGISTERS`, and of `SET-MARK` once a mark is set, shows the saved marks and registers instead of the binds, so a bind there appears only in the key list.
+
+In a menu that waits for a key, such as `GOTO` or `DELETE`, a key you add no longer [cancels](02_Basics.md#-cancelling-a-command) the command. It only runs your action, which then has to leave the menu if it should close. HyprVim sees only the keys in `keymaps`: if you bind a character or `CTRL` and a letter with `submap_universal`, or in a submap of the same name that you define yourself, a press in a menu runs your bind and also cancels. A key given as `code:` is taken to be where a US keyboard has it, so on another layout it can cancel as well.
 
 ### `commands`
 
