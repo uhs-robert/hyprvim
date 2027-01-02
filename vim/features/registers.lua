@@ -366,6 +366,11 @@ local function edit_without_register(command, edit)
   end)
 end
 
+---Whether an `I` or `A` typed right behind the command has let go of the selection and entered INSERT. Copying or cutting
+---then takes the line in some editors, and would save the old clipboard in the others.
+---@return boolean
+function Registers.is_selection_released() return Submap.kind(Submap.current) == "insert" end
+
 ---Handle yank: send the copy shortcut, then async-save the clipboard to the pending
 ---register. Vim semantics: unnamed always fills, `0` only on a register-less yank.
 ---@param mods string modifiers for the copy shortcut (e.g. `"CTRL"`)
@@ -374,9 +379,10 @@ end
 --- switch to with the copy (default `"NORMAL"`); `collapse`: send LEFT, or these keys, after the
 --- copy to collapse the selection (vim moves the cursor to the start of the yanked text)
 ---@param command? HyprVimPendingCommand from `send_burst`, when it made the selection
-function Registers.handle_yank(mods, key, opts, command)
+---@param was_selected? boolean the selection was there before the command, so `I` or `A` can have let go of it
+function Registers.handle_yank(mods, key, opts, command, was_selected)
   if not command then
-    return Hypr.send_burst({}, function(started) Registers.handle_yank(mods, key, opts, started) end)
+    return Hypr.send_burst({}, function(started) Registers.handle_yank(mods, key, opts, started, true) end)
   end
   opts = opts or {}
   local reg = Registers.get_pending()
@@ -384,6 +390,7 @@ function Registers.handle_yank(mods, key, opts, command)
   require("hyprvim.whichkey").cancel_pending()
 
   local function copy()
+    if was_selected and Registers.is_selection_released() then return false end
     Hypr.send(mods, key)
     local collapse = opts.collapse == true and { { "", "LEFT" } } or opts.collapse
     if collapse then Hypr.send_all(collapse) end
@@ -392,7 +399,7 @@ function Registers.handle_yank(mods, key, opts, command)
   end
 
   if reg == "_" then return edit_without_register(command, copy) end
-  copy()
+  if not copy() then return end
   save_later(command, reg, YANK_SETTLE_MS, reg == DEFAULT_REG and "0" or nil, save_yank_history)
 end
 
@@ -411,9 +418,13 @@ end
 ---@param command? HyprVimPendingCommand from `send_burst`, when it made the selection
 ---@param is_chars? boolean for `x` and `X`, see `Registers.skip_chars`
 ---@param kind? DeleteKind
-function Registers.handle_delete(return_mode, command, is_chars, kind)
+---@param was_selected? boolean the selection was there before the command, so `I` or `A` can have let go of it
+function Registers.handle_delete(return_mode, command, is_chars, kind, was_selected)
   if not command then
-    return Hypr.send_burst({}, function(started) Registers.handle_delete(return_mode, started, is_chars, kind) end)
+    return Hypr.send_burst(
+      {},
+      function(started) Registers.handle_delete(return_mode, started, is_chars, kind, true) end
+    )
   end
   kind = kind or {}
   local reg = Registers.get_pending()
@@ -422,6 +433,7 @@ function Registers.handle_delete(return_mode, command, is_chars, kind)
 
   local function cut()
     if not Submap.may_edit() then return false end
+    if was_selected and Registers.is_selection_released() then return false end
     Hypr.send("CTRL", "x")
     command.finish(return_mode or "NORMAL")
     return true
