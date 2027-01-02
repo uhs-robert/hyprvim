@@ -125,7 +125,8 @@ Submap.define({
       return
     end
     lm.setup()
-    motion.send_selection(SEL.line_from_end)
+    -- The first `j` or `k` selects this line itself. Behind it these keys would leave only the line it went to.
+    motion.send_selection(SEL.line_from_end, lm.has_extended)
   end,
   escape = function()
     lm.reset()
