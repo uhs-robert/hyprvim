@@ -40,7 +40,8 @@ Differences from Vim for `I` and `A`:
 - On wrapped text `I` goes to the start of the screen row, not of the whole line
 - On wrapped text in a browser, after `V`, `k`, `j`, which selects up a row and back down, both can be one row off
 - In Firefox both can start on the line above when the selection begins or ends on an empty line ([#66](https://github.com/uhs-robert/hyprvim/issues/66))
-- In LibreOffice Writer both can land a character or a line off, because its arrow keys do not collapse a selection to its edge. A letter typed almost together with `I` or `A` can replace the selection there
+- In LibreOffice Writer both can land a character or a line off, because its arrow keys do not collapse a selection to its edge. A letter typed right behind `I` or `A` can replace the selection there
+- On a busy machine, `I` or `A` typed within about 30 ms of a motion can act before it. The motion is then dropped, so a fast `v5jA` inserts behind the old cursor position
 - After you select several lines with the mouse, `I` and line-wise `A` can go to the row of the cursor instead of the first or last selected row, as with `vVI`, `vVA`, `vkI` and `v$I`
 
 `D` and `X` put the lines in the registers like `dd`. Differences from vim:
