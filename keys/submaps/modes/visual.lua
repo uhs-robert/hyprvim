@@ -35,11 +35,19 @@ local function whole_lines()
   end)
 end
 
+local function yank_line()
+  Hypr.send_burst({}, function(command)
+    -- An `I` or `A` typed right behind has entered INSERT, where the next letter would replace the line.
+    if not command.is_current() then return reg.clear_pending() end
+    Hypr.send_all(SEL.line_from_end)
+    reg.handle_yank("CTRL", "c", { collapse = true }, command)
+  end)
+end
+
 -- stylua: ignore start
 local function change_sel()    reg.handle_delete("INSERT") end
 local function delete_sel()    reg.handle_delete("NORMAL") end
 local function yank_sel()      reg.handle_yank("CTRL", "c", { collapse = true }) end
-local function yank_bol()      motion.send_sequence(SEL.line_from_end) reg.handle_yank("CTRL", "c", { collapse = true }) end
 local function paste_sel()     reg.handle_paste("CTRL", "v", "NORMAL", count.get(), not Window.is_terminal()) end
 local function sel_bol()       motion.send_raw(VS.H) end
 local function sel_eol()       motion.send_raw(VS.L) end
@@ -204,7 +212,7 @@ Submap.define({
       { "d",         delete_sel,    "Delete",     { repeating = true }        },
       { "SHIFT + d", delete_lines,  "Delete lines"                            },
       { "y",         yank_sel,      "Yank"                                    },
-      { "SHIFT + y", yank_bol,      "Yank to line start"                      },
+      { "SHIFT + y", yank_line,     "Yank to line start"                      },
       { "p",         paste_and_save, "Paste"                                  },
       { "SHIFT + p", paste_sel,     "Paste, keep registers", { repeating = true } },
       { "SHIFT + s", vim.surround.ask_for_selection, "Surround"               },
