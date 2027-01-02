@@ -116,12 +116,12 @@ end
 ---`I`: insert at the start of the first selected row.
 local function insert_at_start()
   -- The mouse can have selected something before `v`. Left goes to its start, and Right back when nothing was selected.
-  if not has_moved then return lm.insert_after({ { "", "LEFT" }, { "", "RIGHT" }, { "", "HOME" } }) end
-  lm.insert_after(lm.keys_to_first_row())
+  if not has_moved then return lm.insert_after("VISUAL", { { "", "LEFT" }, { "", "RIGHT" }, { "", "HOME" } }) end
+  lm.insert_after("VISUAL", lm.keys_to_first_row())
 end
 
 ---`A`: insert behind the selection.
-local function append_at_end() lm.insert_after({ { "", "RIGHT" } }) end
+local function append_at_end() lm.insert_after("VISUAL", { { "", "RIGHT" } }) end
 
 ---Paste over the selection and save the text that goes. In a terminal it only pastes.
 local function paste_and_save()

@@ -76,7 +76,7 @@ end
 local function insert_at(keys_of)
   return function()
     lm.reset()
-    lm.insert_after(keys_of())
+    lm.insert_after("V-LINE", keys_of())
   end
 end
 
