@@ -91,12 +91,15 @@ function VLineMotion.keys_to_last_row()
 end
 
 ---Let go of the selection with these keys and enter INSERT. They are sent from the bind itself, so the app gets them
----before the next letter, which would otherwise replace the selection. Writer still takes that letter first when it
----comes within 2 ms, as it does behind an arrow key that is typed.
+---before the next letter, which would otherwise replace the selection. Writer can still take a letter right behind them
+---first, as it does behind an arrow key that is typed.
+---@param mode "VISUAL"|"V-LINE"  the mode of the bind
 ---@param keys Shortcut[]
-function VLineMotion.insert_after(keys)
-  VimCount.clear()
+function VLineMotion.insert_after(mode, keys)
   Hypr.send_all(keys)
+  -- On key-up Hyprland runs the bind once more, and an Escape typed in between has gone to NORMAL by then.
+  if Submap.current ~= mode then return end
+  VimCount.clear()
   Submap.enter("INSERT")
 end
 
